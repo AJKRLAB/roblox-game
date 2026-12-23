@@ -1,60 +1,174 @@
 # BALL HUNT — Handoff
 
-**Last updated:** 2026-12-23 (planning baseline)
+**Last updated:** 2026-12-23 (Phase 6 delivery)
 **For:** the next AI agent or developer picking this up.
 
 ## 1. What the game is
 
-BALL HUNT is a top-down, 2D-looking Roblox game where two teams of cute original pixel-art cats (Blue vs Red) play a fast ball game. The team with the ball attacks the opposite scoring line. Carriers can pass to teammates; an opponent touching the carrier steals the ball and attacks the other way; carrying the ball across the opponent's line scores. The brief's open rules (duration, win condition, bots, balancing, out-of-bounds restart) currently have documented **provisional** defaults in `DECISIONS.md`.
+BALL HUNT is a top-down, 2D-looking Roblox party game where two teams of original pixel-art cats (**Blue vs Red**, 3–5 per team) play a fast ball game on a bright checkerboard garden pitch. The team holding the ball attacks the opposite goal line. Carriers pass to teammates or run; an opponent touching the carrier steals the ball and attacks the other way; carrying the ball across the opponent's score line scores. Bots fill open slots. The brief's open rules (duration, win condition, bots, balancing, out-of-bounds restart) currently have documented **provisional** defaults in `DECISIONS.md`.
 
 ## 2. Source material
 
 - Agent instructions: `C:\Users\pcuse\continue to watch work\eed8088a-5981-48de-aa0a-ba46be0d4a58.txt`
 - PDF brief: `C:\Users\pcuse\continue to watch work\BALL_HUNT_Project_Brief_and_AI_Prompt.pdf` (5 pages)
 - Extracted style reference: `docs/reference/pdf_page1_1_FormXob.59a8de58f3edc2032e1488473c18a4f7.png`
-- The prompt's three attached images show a title/marketing sheet, a concept screenshot and a gameplay/HUD mock-up. They are visual direction only, not assets.
+- The prompt's three attached images show a title/marketing sheet, a concept screenshot and a gameplay/HUD mock-up. They were used as visual direction only, never as assets.
 
-## 3. Exact current state
+## 3. Exact current state (2026-12-23)
 
-- Implementation: **not started at the time of this baseline entry**.
-- Repository: git initialised, plan and seven mandatory docs created. See `PROJECT_STATUS.md` / `WORK_LOG.md` for the latest state.
-- Build outputs: none yet.
-- Tests: only inspection checks in `TESTING.md`; no automated or Studio tests run yet.
+- **Implementation:** complete for the planned scope. Pure rules/AI in `src/shared`, Roblox server adapter in `src/server`, client HUD/input/camera/FX in `src/client`.
+- **Automated tests:** `powershell -ExecutionPolicy Bypass -File scripts/test.ps1` → **59 passed, 0 failed** (exit 0). See `TESTING.md` T-001.
+- **Build:** `powershell -ExecutionPolicy Bypass -File scripts/build.ps1` → `build/BALL_HUNT.rbxlx`, **161,750 bytes**, SHA-256 `9A80DF5ED80664869307AA82E3AE50BEA9A3D8D8992CA56C9FB909A55AF635B1` (git-ignored; regenerate with the script).
+- **Studio runtime:** **Play Solo verified** on the final build — single client, desktop keyboard mode (`touchMode=false`), client area 1280×697. Log shows `[BallHunt] server ready (v0.1.0) - 1718 arena instances` and `[BallHunt] client ready (touchMode=false)`, no `FLog::CreatorError`. Evidence frames in `docs/media/studio_*.png`: countdown/kickoff, GO, live match with steal feedback, pass after injected `D` hold + Space tap, full-time `BLUE WINS! 3 – 2 RED` result panel and auto-rematch (`MATCH 2` → `MATCH 7` → `MATCH 12`).
+- **Git:** local repo on `main`; baseline commit `54f20d6`, delivery commit added after the final docs (see `git log`).
+- **Not verified (do not claim as done):** mobile/touch controls at runtime, Studio Test → Device emulation or real devices, other viewport sizes, 2+ player Local Server, audible sound output, publishing to Roblox.
+- **Progress:** ≈88% of planned effort verified (`PROJECT_STATUS.md`).
 
 ## 4. Environment setup
 
-- Studio: `C:\Users\pcuse\AppData\Local\Roblox\Versions\version-f4c79f07a7ec40d0\RobloxStudioBeta.exe`.
-- Tools will be pinned to Rojo v7.8.1 and Lune v0.11.2; scripts fetch them into `tools/bin/` (git-ignored).
-- Commands are defined in `README.md` and `scripts/` (to be created in Phase 0).
+- Studio: `C:\Users\pcuse\AppData\Local\Roblox\Versions\version-f4c79f07a7ec40d0\RobloxStudioBeta.exe` (0.751.0.7511598, `version-f4c79f07a7ec40d0`).
+- Tools (git-ignored, fetched by script): `tools\bin\rojo.exe` (Rojo 7.8.1), `tools\bin\lune.exe` (Lune 0.11.2). `scripts/bootstrap-tools.ps1` downloads the pinned GitHub release zips into `tools/cache` if missing; `scripts/build.ps1` and `scripts/test.ps1` call it automatically when a tool is missing.
+- Commands (run from `C:\Users\pcuse\roblox game`):
 
-## 5. Important files
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/bootstrap-tools.ps1  # fetch tools if needed
+powershell -ExecutionPolicy Bypass -File scripts/build.ps1            # build -> build/BALL_HUNT.rbxlx
+powershell -ExecutionPolicy Bypass -File scripts/test.ps1             # 59 Lune checks
+.\tools\bin\lune.exe run tests/run                                    # same tests directly (no name filter)
+```
 
-| File | Why it matters |
+- To play: open `build/BALL_HUNT.rbxlx` in Studio and press **Play (F5)**. The edit-mode viewport shows only sky because the arena is generated by server scripts at runtime — this is expected; press Play to see the game.
+
+## 5. Repository map and architecture
+
+```
+Roblox DataModel (built by Rojo)
+├── Lighting                          Technology = Future (avoids Studio legacy-lighting migration prompt)
+├── ReplicatedStorage/BallHunt/       <- src/shared
+│   ├── Config        pure; all provisional tunables + validate() + helpers (scoreLineX, maxX, attackDirection, ...)
+│   ├── MatchSim      pure deterministic rules/simulation (no Roblox APIs; Lune-testable)
+│   ├── BotBrain      pure bot AI (no Roblox APIs)
+│   ├── Theme         palette/fonts/pixel cat grids (pure data table)
+│   └── Remotes       (runtime, server-created) Move, Pass, StateSync, MatchEvent, Notice, Ready
+├── ServerScriptService/BallHuntServer  <- src/server
+│   ├── ArenaBuilder  builds the map first from anchored parts (1718 instances)
+│   ├── CatFactory    anchored voxel cats from Theme pixel grids
+│   ├── BallFactory   football model with shadow
+│   ├── MatchService  Roblox adapter: roster/bots/models/remotes/events/visual sync
+│   └── init.server   boot, Players.CharacterAutoLoads=false, Heartbeat loop (60 Hz sim, 20 Hz StateSync)
+└── StarterPlayer/StarterPlayerScripts/BallHuntClient  <- src/client
+    ├── CameraController  fixed top-down camera (38° FOV) fitted to viewport aspect
+    ├── InputController   WASD/arrows + Space; lower-left touch joystick + PASS button; 30 Hz Move sends
+    ├── Hud               responsive HUD, overlays, tips, PASS button, spectator overlay
+    ├── Effects           built-in rbxasset sounds, confetti, trail, world markers, floating labels
+    └── init.client       boot: wait for Remotes, create modules, handle Notice/assignment, StateSync, MatchEvent
+```
+
+**Folder layout on disk**
+
+| Path | Contents |
 |---|---|
-| `PROJECT_PLAN.md` | Approved-style task IDs and acceptance criteria. Do not skip checks. |
-| `DECISIONS.md` | Confirmed vs provisional rules; owner still needs to confirm O-01..O-11. |
-| `PROJECT_STATUS.md` | Single source of truth for what is actually done. |
-| `TESTING.md` | What was actually run and observed. |
-| `src/shared/Config.luau` (planned) | All tunable/provisional values. |
-| `src/shared/MatchSim.luau` (planned) | Pure rules/simulation; testable in Lune. |
-| `src/server/` (planned) | Arena map, voxel cat/ball factories, server adapter. |
-| `src/client/` (planned) | Camera, input, HUD and effects. |
+| `src/shared/*.luau` | `Config`, `MatchSim`, `BotBrain`, `Theme` |
+| `src/server/*.luau` + `init.server.luau` | `ArenaBuilder`, `CatFactory`, `BallFactory`, `MatchService`, boot |
+| `src/client/*.luau` + `init.client.luau` | `CameraController`, `InputController`, `Hud`, `Effects`, boot |
+| `tests/` | `run.luau` (runs compile checks + 4 spec files), `helpers.luau`, `spec_config.luau` (8), `spec_simulation.luau` (14), `spec_rules.luau` (15), `spec_bots.luau` (8) |
+| `scripts/` | `bootstrap-tools.ps1`, `build.ps1`, `test.ps1` |
+| `docs/media/` | `studio_countdown.png`, `studio_go_kickoff.png`, `studio_pass_in_flight.png`, `studio_inplay_match.png`, `studio_match_over.png`, `sprite_preview_wip.png` |
+| `docs/reference/` | PDF reference image (direction only) |
+| `build/` | `.gitkeep` tracked; `BALL_HUNT.rbxlx` and `*.lock` generated/git-ignored |
+| `tools/` | git-ignored local Rojo/Lune binaries + cache |
 
-## 6. Best next action
+**Data flow:** client `InputController` sends movement vector to server (`Move` remote, 30 Hz) and pass requests (`Pass`). Server `MatchService` applies them to `MatchSim` (single source of truth), runs `BotBrain` for bot entities, steps the sim, mirrors positions/yaw/ball to anchored models, and broadcasts `StateSync` snapshots (20 Hz) plus per-event `MatchEvent` and `Notice` ("assignment"). The server never trusts client positions. `MatchSim` emits events (`go`, `goal`, `steal`, `pass`, `catch`, `intercept`, `pass_fail`, `kickoff`, `match_end`, `new_match`, ...) which feed HUD/FX and the tests.
 
-1. Read `PROJECT_PLAN.md` and `DECISIONS.md`.
-2. Follow the plan in order: Phase 0 tooling → Phase 1 map → Phase 2 characters → Phase 3 rules → Phase 4 UI → Phase 5 polish → Phase 6 verification.
-3. After each slice, run the relevant tests and update `PROJECT_STATUS.md`, `WORK_LOG.md`, `TESTING.md`, and this file.
+**Key entry points for common edits**
 
-## 7. Known issues / blockers
+| I want to change... | Edit |
+|---|---|
+| Match length, score limit, team size, bots, speeds, steal/pass radii, pause lengths, formation | `src/shared/Config.luau` (then update `DECISIONS.md` and re-run tests) |
+| Rules (scoring, clock, pass flight, steal, clamping, rematch) | `src/shared/MatchSim.luau` (keep it free of Roblox APIs so Lune tests still load it) |
+| Bot behaviour (chase, support, defend, dodge, pass choice) | `src/shared/BotBrain.luau` + its config in `Config.Bots` |
+| Arena look/layout (tiles, fences, goals, trees, paths) | `src/server/ArenaBuilder.luau` |
+| Cat/ball models or palettes | `src/server/CatFactory.luau`, `BallFactory.luau`, `src/shared/Theme.luau` |
+| Team assignment, bot replacement, remotes, sync rate | `src/server/MatchService.luau`, `Config.Runtime` |
+| HUD layout/copy, overlays, tips, PASS button | `src/client/Hud.luau` |
+| Keyboard/touch input | `src/client/InputController.luau` |
+| Camera framing | `src/client/CameraController.luau`, `Config.Camera` |
+| Sounds, confetti, marker, trail | `src/client/Effects.luau` |
 
-- None yet. Studio sign-in/GUI automation may limit realistic Studio smoke testing; record honestly if blocked.
-- Publishing to Roblox is intentionally owner-only and not done.
+## 6. Rules as implemented (all provisional values are in `Config.luau`)
 
-## 8. Manual Studio test checklist (to fill in once a place exists)
+- **Pitch:** X ∈ [−40, 40], Z ∈ [−22.5, 22.5], 5-stud tiles (16×9). Blue defends −X and attacks +X; Red defends +X and attacks −X. Score line at `|x| = 39.2`; player clamp at `|x| ≤ 39.35`, `|z| ≤ 21.75`; ball clamps to walls and bounces softly.
+- **Phases:** `Countdown` (3 s) → `Playing` → `GoalPause` (2 s) → `Playing` … → `MatchOver` (6 s) → next match `Countdown`. Clock 120 s only during `Playing`; first to 3 goals; on time expiry higher score wins, tie = Draw; a goal on the final tick counts. Auto-rematch forever while players remain.
+- **Kickoff:** Blue first; conceding team restarts with the ball; first possession alternates each new match; kickoff taker is formation slot 1.
+- **Pass:** Space / PASS button; aim = movement input else facing; aligned teammate within 55 studs (behind-aim fallback to nearest); 44 studs/s, up to 2.4 s, 0.22 s lead (cap 4.2), 0.35 s cooldown, min distance 0.8; catch 1.55 (intended, +0.25 preference), assist catch 1.2 (other teammates), intercept 1.5 (opponents); timeout/bounce → loose ball; loose pickup 1.45 with 0.35 s pickup block.
+- **Steal:** opponent within 1.6 studs takes the ball; 0.65 s grace after any possession change (0.2 s at kickoff); the dispossessed cat is locked out of stealing for 1.1 s (`StealBackBlockSeconds`); the new team attacks the opposite way.
+- **Speeds:** human 17.5 (carrier 18.7), bot 19.0 (carrier 16.9), instant acceleration. Bot chasing a held ball: 0.85× (16.15) unless the carrier is in the chaser's own half, then 0.99× (18.81). Bots dodge with `DodgeLookahead = 11.0`, `DodgeLaneWidth = 4.5`, `DodgeSideStep = 5.5`.
+- **Roster:** humans go to the team with fewer active humans (ties Blue) up to 5 per team; extras spectate. A joining human replaces the lowest-slot bot (slot 1) keeping its position/ball links; leaving hands the cat to a bot; the last human leaving clears the pitch. Bots fill each team to `max(TeamSize, other team's humans)` capped at 5.
+- **Presentation:** `Lighting.Technology = Future`; no Roblox avatars (`CharacterAutoLoads = false`); 38° fixed top-down camera fitted for 16:9/21:9/4:3/9:16; built-in Studio sounds only.
 
-1. Open `build/BALL_HUNT.rbxlx` in Roblox Studio and confirm the arena loads.
-2. Press Play (F5), wait through the 3-2-1 countdown, confirm HUD, player cat, bots and ball appear.
-3. Move with WASD/arrows; pass with Space; verify steal-on-touch and score feedback.
-4. Use Test → Device (phone landscape and portrait) to check camera framing, joystick and Pass button.
-5. Check the Output window for `[BallHunt]` errors.
+## 7. What is verified vs not
+
+| Level | Status |
+|---|---|
+| Implemented & code-reviewed | All modules listed above. |
+| Static | 14/14 Luau files compile in Lune; Rojo build succeeds; wiring audited (InputController exports used by Hud, Effects model path, theme keys). |
+| Automated (Lune) | 59/59 checks: config invariants, movement/clamping/pass/catch/steal/loose ball, scoring/timer/Draw/rematch/roster/snapshots, bot logic, full bot-only 3v3, 5v5 and default-clock matches. |
+| Studio runtime | **Play Solo only**, desktop keyboard mode, final build: arena renders, server/client boot logs clean, HUD/countdown/GO/kickoff/possession/STEAL!/pass/goal/result/auto-rematch observed; `YOU` cat moved under injected `D`; no script errors. |
+| Device | **Not run** — touch joystick, PASS button, phone/tablet aspect ratios. |
+| Multiplayer live | **Not run** — Local Server with 2+ clients. |
+| Publishing | **Not run** — owner-only. |
+
+## 8. Best next actions (in order)
+
+1. **Device check:** open `build/BALL_HUNT.rbxlx`, use **Test → Device** (or the device emulator) for a phone in landscape and portrait. Verify the whole pitch is framed, the HUD doesn't overlap, dragging in the lower-left area moves the `YOU` cat via the joystick, and tapping the PASS button passes. Expected failure points if any: HUD scaling/safe areas in `Hud.luau`, joystick hit-testing in `InputController.luau` (currently `pos.X <= vp.X * 0.5 and pos.Y >= vp.Y * 0.45`), camera fit in `CameraController.luau`.
+2. **Local Server check:** **Test → Local Server** with 2–3 players. Verify even Blue/Red split, bots replaced by humans at slot 1, leaving restores a bot, a 6th human on a team spectates, a 2nd team human gets the ball/pass, and rematches continue.
+3. **Human playtest / balance pass:** play a full match; judge tempo (bot-only matches reach the 3-goal limit around 33 s for 3v3 and around 44 s for 5v5). Knobs: `ScoreLimit`, `DurationSeconds`, `StealRadius`, `StealGraceSeconds`, `StealBackBlockSeconds`, `Movement.*`, `Bots.*`. Re-run `scripts/test.ps1` after changing `Config.luau` (some tests read values from config; `spec_bots` prints timings).
+4. **Owner decision:** confirm or change the provisional items in `DECISIONS.md` §C.
+5. **Publish** using the checklist below once approved.
+
+## 9. Manual Studio test checklist
+
+Already done (Play Solo): ✅ place opens, ✅ Play reaches playing phase, ✅ arena/HUD/cats/ball/bots appear, ✅ countdown/GO/kickoff, ✅ score/clock/possession updates, ✅ steal/pass/result/rematch feedback, ✅ no errors in Output.
+
+Still to do manually:
+1. Open `build/BALL_HUNT.rbxlx` in Studio, press **Play (F5)**, watch the Output window: expect `[BallHunt] server ready (v0.1.0) - 1718 arena instances` and `[BallHunt] client ready (touchMode=false)`; no red errors.
+2. Hold `W`, `A`, `S`, `D` (or arrow keys) and confirm the `YOU` cat moves in the pressed direction and stops when released. Try `D` + `W` together for diagonal speed (should be normalised).
+3. Get the ball (or take the kickoff) and press `Space` / click `PASS`: a `PASS` event chip appears, the receiver catches or an opponent intercepts, and the tip changes accordingly. Press Space with no teammate open to see `NO TEAMMATE OPEN • KEEP RUNNING!`.
+4. Touch an opponent carrier to steal: expect the `STEAL!` floating label/chip, ball changing to your team's `BLUE BALL`/`RED BALL` chip, and the opponent unable to steal back instantly.
+5. Score a goal: `GOAL!`, confetti, `GOAL PAUSE`, conceding team kickoff, then play to full time/3 goals: `… WINS!` or `DRAW`, result panel, auto-rematch countdown, next match number.
+6. **Test → Device:** phone landscape and portrait: verify camera fit, `PASS` button reachable, left-side joystick works, HUD readable; note any overlapping elements.
+7. **Test → Local Server** (2–3 players): verify team split, bot replacement, pass/steal/scoring for each human, spectator overlay when a team is full (5 humans).
+8. Check sound effects are audible (steal, pass, catch, goal, whistle/countdown) in the Output/audio; audio was not verified.
+
+## 10. Publishing checklist (owner only — not performed)
+
+1. Review and approve/change the provisional rules in `DECISIONS.md` (O-01…O-16) and update `src/shared/Config.luau`.
+2. Run `scripts/test.ps1` (expect 59/59) and `scripts/build.ps1`.
+3. Open `build/BALL_HUNT.rbxlx` in Roblox Studio, run the manual checklist in §9 (including device and Local Server checks), and fix anything found.
+4. Sign in to Studio with the owner's Roblox account, then **File → Publish to Roblox** (or **File → Save to Roblox As…**), choosing a new place name/description; keep `Max Players` at ≤ 10 or ensure spectators are expected (max 10 active + spectators beyond 10 humans).
+5. Set the place's game icon/thumbnail using original art (e.g. from `docs/media/sprite_preview_wip.png`/Studio captures), configure Playability/Devices for PC + phone + tablet, and save.
+6. Publish, join the live experience on PC and phone, check the Output equivalent via the developer console, then update `TESTING.md` (P-01) and `PROJECT_STATUS.md`.
+7. No uploaded audio, meshes or textures are required; do not add third-party copyrighted assets.
+
+## 11. Owner sign-off needed
+
+- **O-01/O-02:** 2-minute matches, first to 3, leader at full time, Draw on tie.
+- **O-03/O-04/O-16:** bots fill open slots to 3v3 (up to 5/team); humans balanced to the smaller team, max 5/team, extras spectate, joining humans replace slot-1 bot.
+- **O-05:** clamped players, softly bouncing ball, no throw-ins or losses.
+- **O-06/O-07:** steal radius 1.6 + 0.65 s grace; passing details (aim/facing, lead, interception, catch radii).
+- **O-08/O-10:** Blue first kickoff; conceding team restarts; alternate each match; 3 s/2 s/6 s pauses.
+- **O-11/O-14/O-15:** speed tiers, bot chase/dodge values, 1.1 s steal-back lockout, formation — provisional and **not yet human-playtested for balance**.
+
+## 12. Gotchas / tips for the next agent
+
+- **Shell:** PowerShell on Windows; use `.\tools\bin\lune.exe …` (one dot + backslash), not `.\.tools\…`. Run commands from the repo root.
+- **Studio logs:** script `print`/errors land in the newest `%LOCALAPPDATA%\Roblox\logs\0.751.0.7511598_*_Studio_*_last.log` as `[FLog::CreatorOutput]` / `[FLog::CreatorError]`. Studio's built-in Output window is not easily readable while in Play.
+- **Studio editing:** the edit-mode viewport shows only sky — the arena is generated at runtime by the server. This is expected, not a bug.
+- **Build while Studio is open:** Studio holds `build/BALL_HUNT.rbxlx.lock`; close our Studio window before rebuilding or delete a stale lock (the lock is git-ignored).
+- **Do not kill other Studio windows:** during this work an unrelated user Studio window ("Place1", PID 5592) was open; only kill the PID that owns `build/BALL_HUNT.rbxlx`.
+- **Pure modules:** `Config`, `MatchSim`, `BotBrain`, `Theme` must not call Roblox globals (`Instance`, `Vector3`, `task`, `Enum`, …) or Lune tests break. `MatchSim` is the single source of truth; never move rule logic into `MatchService` or client scripts.
+- **Tests are sensitive to config:** `spec_config`, `spec_simulation`, `spec_rules`, `spec_bots` use values from `Config.luau` (some assertions like Draw timing and bot match durations assume the provisional defaults). Re-run `scripts/test.ps1` after every change and update `TESTING.md`.
+- **Bot match pace is fast:** expected with current provisional values; if a test's 135 s simulation cap is exceeded after tuning, investigate pacing rather than just raising caps.
+- **git:** built `.rbxlx` and `tools/` are git-ignored; the deliverable is the source + scripts + docs. Do not commit `tools/` or lock files.
+- **Temporary automation helpers** used for Studio screenshots/key injection lived in `%TEMP%\opencode\` (`shot.ps1`, `click.ps1`, `holdkeys.ps1`, `combo.ps1`) and are not part of the repo; re-create them if more Studio evidence is needed.
+- **`os.clock()`/`tick()`:** rules code uses sim time (`self.now`) only; avoid wall-clock timing in pure modules so tests stay deterministic.

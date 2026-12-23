@@ -1,40 +1,72 @@
 # BALL HUNT — Project Status
 
-**Last updated:** 2026-12-23 (planning baseline)
-**Current phase:** Phase 0 — Audit, plan and documentation baseline
-**Overall progress:** **0%** of verified delivery — no implementation exists yet.
-**Studio runtime verification:** Not performed for BALL HUNT.
+**Last updated:** 2026-12-23 (Phase 6 — release preparation delivered for owner review)
+**Current phase:** Phase 6 — code, automated checks, Rojo build and Studio Play Solo smoke test complete
+**Overall progress:** **≈88%** of planned work verified (effort-weighted estimate; see accounting below)
+**Studio runtime verification:** **Play Solo only** — desktop keyboard mode, single client, 1280×697 client area. Mobile/touch, multi-client and device checks were not performed.
 
 ## Progress accounting
 
-The percentage is phase-weighted across the plan's work units and is only updated when an acceptance check is actually run. At baseline no implementation task has passed an acceptance check, so progress is 0%.
+Weighted by the plan's effort estimates (38 units total). A unit only counts when its acceptance check has actually been run; partial units are credited where the Play Solo acceptance check passed but the mobile/multi-client/device part did not.
 
-| Phase | Status | Notes |
-|---|---|---|
-| 0. Audit, plan, docs, setup | IN PROGRESS | Plan + seven required docs written; project/tooling setup next. |
-| 1. Map prototype | NOT STARTED | — |
-| 2. Characters, ball, movement | NOT STARTED | — |
-| 3. Core mechanics | NOT STARTED | — |
-| 4. HUD, UI, feedback, controls | NOT STARTED | — |
-| 5. Multiplayer, balancing, polish | NOT STARTED | — |
-| 6. Release preparation | NOT STARTED | — |
+| Phase | Weight | Verified | Status | Notes |
+|---|---|---|---|---|
+| 0. Audit, plan, docs, setup | 3.0 | 3.0 | **DONE** | Git baseline `54f20d6`, Rojo 7.8.1 + Lune 0.11.2 in git-ignored `tools/bin/`, build/test scripts. |
+| 1. Map prototype | 5.0 | 4.5 | **DONE for PC; device framing unverified** | Full arena visible in Studio Play Solo. Camera fit for 16:9/21:9/4:3/9:16 is unit-tested only; no Studio device emulation. |
+| 2. Characters, ball, movement | 6.5 | 6.5 | **DONE (single-client PC)** | Cats, ball and sim verified by tests and seen in Studio; local cat moved under injected keyboard input. Multi-client attribution untested. |
+| 3. Core mechanics | 8.5 | 8.5 | **DONE (automated)** | Passing, catching, interception, stealing, OOB clamping/bounce, scoring, timer, phases, Draw/winner, rematch and bot-only full matches all pass in Lune. |
+| 4. HUD, UI, feedback, controls | 6.5 | 4.75 | **PARTIAL** | HUD, overlays, tips, pass button and event labels seen in Play Solo (one PC window size). Touch joystick/pass not runtime-verified; other viewports not observed. |
+| 5. Multiplayer, balancing, polish | 5.0 | 3.0 | **PARTIAL** | Join/replace/spectator/robustness implemented and code-audited; bot balancing verified in simulation; P5.4 multi-client Local Server check not performed. |
+| 6. Release preparation | 3.5 | 3.25 | **DONE for Play Solo scope** | 59/59 Lune checks, final Rojo build, Studio Play Solo run with no server/client errors, docs finalised. Publishing not performed (owner-only). |
+
+## Verification levels (see `PROJECT_PLAN.md` §7)
+
+`Impl` = implemented & code-reviewed · `Static` = compiles/builds · `Auto` = Lune test passed · `Studio` = observed in Roblox Studio Play Solo · `Device` = phone/tablet emulation or real device.
+
+| Feature | Impl | Static | Auto | Studio | Device |
+|---|---|---|---|---|---|
+| Arena: 80×45 pitch, 16×9 checker tiles, goals, fences, paths, trees, blossoms (1718 instances) | ✅ | ✅ | ✅ (config invariants) | ✅ | ❌ not run |
+| Blue/Red voxel pixel-art cats + ball (anchored parts, no avatars) | ✅ | ✅ | ✅ (theme grids) | ✅ | ❌ not run |
+| Fixed overhead camera fitted to aspect | ✅ | ✅ | ✅ (fit math for 4 aspects) | ✅ 16:9-ish window only | ❌ not run |
+| Movement: WASD/arrows, instant, diagonal-normalised, clamped | ✅ | ✅ | ✅ | ✅ via injected `D` (see TESTING T-007) | ❌ touch joystick not run |
+| Passing: aim/facing, lead, flight, catch, assist catch, interception, cooldown, failure | ✅ | ✅ | ✅ | ⚠️ HUD showed `RED PASS` and "CUT OUT THE PASS!" after injected input; not asserted in Studio | ❌ touch PASS button not run |
+| Steal on touch, grace window, steal-back lockout, attack-direction flip | ✅ | ✅ | ✅ | ✅ seen as `STEAL!` label and `RED BALL`/`BLUE BALL` changes | ❌ |
+| Scoring, conceder kickoff, alternate kickoff, 120 s clock, first-to-3, leader/Draw, auto-rematch | ✅ | ✅ | ✅ | ✅ `GO!`, `RED KICKOFF`, 0–2 in play, `BLUE WINS! 3–2`, `NEXT MATCH IN 1s`, `MATCH 7` after `MATCH 2` | ❌ |
+| Out-of-bounds: clamped cats/ball, soft bounce, no match end | ✅ | ✅ | ✅ | ⚠️ not individually observed in Studio | ❌ |
+| Bots fill teams, chase/support/defend/pass/dodge, human replaces lowest-slot bot | ✅ | ✅ | ✅ (3v3, 5v5, default clock) | ✅ bots visibly moving, passing, scoring, stealing | ❌ multi-human |
+| HUD: score pills, clock, possession chip, tips, markers, PASS button, PC hints, countdown, GO, result panel | ✅ | ✅ | ✅ (event handling compiled; logic in Studio only) | ✅ | ⚠️ touch layout untested; scale logic in code only |
+| Effects: built-in sounds, confetti, particles, trail, markers | ✅ | ✅ | ⚠️ no audio assertions | ✅ confetti/floating labels/chips seen; audio not audible in captured frames | ❌ |
+| Multi-human roster: balanced teams, max 5/team, spectator overflow, mid-match leave | ✅ | ✅ | ⚠️ slot/replace rules tested at sim level; roster service static-audited | ❌ single-client only | ❌ |
+| Publishing to Roblox | ❌ not performed (owner-only) | — | — | — | — |
 
 ## Completed (verified)
 
-- Workspace audited (empty, not yet a git repository at inspection).
-- PDF brief read and its page-1 reference image extracted into `docs/reference/`.
-- Roblox Studio installation located; missing CLI tools identified.
-- `PROJECT_PLAN.md` written before implementation.
-- Initial versions of all seven mandatory documentation files written.
+- **Tooling:** Rojo 7.8.1 and Lune 0.11.2 binaries present in `tools/bin/`; `scripts/bootstrap-tools.ps1`, `scripts/build.ps1`, `scripts/test.ps1`; git baseline commit `54f20d6` plus the delivery commit on `main`.
+- **Automated checks:** `powershell -ExecutionPolicy Bypass -File scripts/test.ps1` → **59 passed, 0 failed** (14 Luau syntax compiles; config invariants; MatchSim movement/clamping/passing/catching/interception/stealing/loose balls/scoring/clock/phases/snapshots/roster; BotBrain unit checks; full bot-only 3v3, 5v5 and default-clock matches). Details in `TESTING.md`.
+- **Build:** `powershell -ExecutionPolicy Bypass -File scripts/build.ps1` → `build/BALL_HUNT.rbxlx`, **161,750 bytes**, SHA-256 `9A80DF5ED80664869307AA82E3AE50BEA9A3D8D8992CA56C9FB909A55AF635B1`.
+- **Studio Play Solo (built place, 2026-12-23):**
+  - Studio log lines: `[BallHunt] server ready (v0.1.0) - 1718 arena instances` and `[BallHunt] client ready (touchMode=false)`; no `FLog::CreatorError` entries for the session.
+  - Screenshots in `docs/media/`: `studio_countdown.png` (countdown "1", `RED KICKOFF`, match 2), `studio_go_kickoff.png` (`GO!`, 2:00, `RED BALL`), `studio_pass_in_flight.png` (1:57, `YOU` cat displaced to the right flank after injected `D` hold + Space tap, `RED PASS` chip, "CUT OUT THE PASS!" tip), `studio_inplay_match.png` (0–2 in play, `BLUE BALL`, `STEAL!` label, "SUPPORT THE CARRIER" tip), `studio_match_over.png` (`BLUE WINS!`, `BLUE 3 – 2 RED`, result panel, `NEXT MATCH IN 1s`, match 7).
+  - Two real Studio runtime bugs were found and fixed during the session (see `TESTING.md` B-06/B-07).
+- **Documentation:** all seven mandatory files updated to match the verified state; provisional decisions listed for owner approval.
 
-## In progress
+## Not verified / known limitations
 
-- Phase 0 setup: git baseline commit, Rojo project definition, tool bootstrap/build/test scripts.
+- **Mobile touch controls** (virtual joystick and PASS button) are implemented and compiled but never exercised at runtime or in device emulation.
+- **Other viewport sizes** (21:9, 4:3, phone landscape, portrait) are covered by the camera-fit unit test only; HUD layout was observed only at a single PC window size (~1280×697 client area inside Studio).
+- **Multi-client Local Server** (2+ players, team balancing, bot replacement at runtime, spectator overflow) has not been run; roster code was checked statically and its simulation-level building blocks are unit-tested.
+- **Audio** uses built-in Studio `rbxasset://sounds/...` paths; no error appeared in Studio, but sound output itself was not verified.
+- **Publishing** to Roblox was not performed (requires owner account/approval).
+- **Bot difficulty/pacing** is provisional: in bot-only simulations goals arrive fast (3v3 ends by score limit around 33 s of sim time, 5v5 around 44 s), and in the observed Play Solo runs the bot teams scored freely against the idle/injected-input test cat. A human carrier (18.7 studs/s) is faster than a jockeying bot chaser (0.85 × 19.0 = 16.15) but slower than a bot sprinting in its own half (0.99 × 19.0 = 18.81). This needs human playtesting before being called balanced.
 
-## Blocked
+## Blocked / owner actions
 
-Nothing is blocked. External Roblox publishing is intentionally out of scope without owner approval/account access.
+- **Owner sign-off** on provisional rules (O-01…O-16 in `DECISIONS.md`); each is a one-line change in `src/shared/Config.luau` except team assignment (`MatchService`).
+- **Owner publishing** through Roblox Studio / Creator Dashboard (checklist in `HANDOFF.md` §10).
 
-## Next task
+## Next tasks
 
-Finish P0.3/P0.4 (git baseline, scripts, pinned Rojo/Lune), then begin Phase 1 map-first implementation.
+1. Open the place, use **Test → Device** to verify phone landscape/portrait framing, joystick and PASS button, and tune safe areas if needed (P1.5/P4.2/P4.5/P6.2).
+2. Run **Test → Local Server** with 2–3 players to verify even team splits, bot replacement, spectator overflow, and human passing/stealing against bots (P5.4).
+3. Playtest with real humans to judge bot pace and the provisional rule values (O-01, O-02, O-11, O-14, O-15).
+4. Owner publishes the place once rules are approved (`HANDOFF.md` §10).

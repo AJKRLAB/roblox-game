@@ -1,9 +1,11 @@
-# Local tool binaries (fetched by scripts/bootstrap-tools.ps1)
-tools/bin/
+# Local tool binaries (fetched by scripts/bootstrap-tools.ps1; kept outside git)
+tools/
 
 # Build outputs are generated; keep the build folder in git via .gitkeep
 build/*.rbxl
 build/*.rbxlx
+build/*.rbxlx.lock
+build/*.rbxl.lock
 build/*.rbxm
 build/*.rbxmx
 

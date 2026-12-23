@@ -24,3 +24,77 @@ Chronological record. Newest entries are appended at the bottom. Every meaningfu
 - Studio is installed but BALL HUNT has not yet been opened or tested in Studio.
 
 **Next task:** Finish Phase 0 project/tooling setup, then Phase 1 map-first prototype.
+
+## 2026-12-23 — Phase 0.3–0.4: git baseline, pinned tools, project mapping and scripts
+
+**Actions**
+- Committed the planning baseline as `54f20d6` on `main`.
+- Made pinned **Rojo v7.8.1** and **Lune v0.11.2** available in git-ignored `tools/bin/` (Windows x64 binaries from the GitHub releases); `tools/bin/rojo.exe --version` → `Rojo 7.8.1`, `tools/bin/lune.exe --version` → `lune 0.11.2`.
+- Wrote `scripts/bootstrap-tools.ps1` (idempotent download/extract of the two pinned tools), `scripts/build.ps1` (`rojo build default.project.json -o build/BALL_HUNT.rbxlx`, prints size, non-zero exit fails), `scripts/test.ps1` (`lune run tests/run`, non-zero exit fails).
+- Wrote `default.project.json` mapping `src/shared` → `ReplicatedStorage/BallHunt`, `src/server` → `ServerScriptService/BallHuntServer`, `src/client` → `StarterPlayer/StarterPlayerScripts/BallHuntClient`; later added a `Lighting` node with `"Technology": "Future"` so the built place does not trigger Studio's Compatibility→Voxel migration prompt.
+- Updated `.gitignore` to ignore `tools/`, generated place files and lock files under `build/` (`build/.gitkeep` tracked).
+
+**Checks:** both tool version commands succeeded; git baseline commit present.
+
+**Errors:** none.
+
+## 2026-12-23 — Phases 1–4: arena, characters, rules, HUD and client implementation
+
+**Files created**
+- Shared (`src/shared/`): `Config.luau` (central provisional tunables + `validate()`), `MatchSim.luau` (pure deterministic rules: phases, clock, movement, passing/catching/interception, stealing, loose balls, clamping/bounce, scoring, kickoff, rematch, snapshots, roster helpers), `BotBrain.luau` (pure bot AI), `Theme.luau` (palette/fonts/pixel cat grids).
+- Server (`src/server/`): `ArenaBuilder.luau` (checkerboard pitch, boundary markings, goals, fences, paths, trees, bushes, cherry blossoms — 1718 instances at runtime), `CatFactory.luau` (anchored voxel cats from pixel grids), `BallFactory.luau` (football with shadow), `MatchService.luau` (roster, bots, models, remotes `Move`/`Pass`/`StateSync`/`MatchEvent`/`Notice`/`Ready`, 60 Hz sim / 20 Hz sync, event processing), `init.server.luau` (boot, `CharacterAutoLoads = false`).
+- Client (`src/client/`): `CameraController.luau` (fixed top-down camera fitted to aspect), `InputController.luau` (WASD/arrows + Space, lower-left touch joystick, PASS button, 30 Hz move send), `Hud.luau` (score pills, clock, match number, possession chip, rotating tips, countdown/GO/GOAL/result overlays, PASS button, hints, assignments/spectator overlay), `Effects.luau` (built-in Studio sounds, confetti, trail, world markers, floating labels), `init.client.luau` (boot wiring).
+- Tests (`tests/`): `run.luau` harness, `helpers.luau`, `spec_config.luau`, `spec_simulation.luau`, `spec_rules.luau`, `spec_bots.luau`.
+
+**Checks:** built `build/BALL_HUNT.rbxlx` with Rojo; ran Lune suite repeatedly during development.
+
+**Errors found and fixed**
+- `Config.validate()` had an inverted `ScoreLineInset` vs `BoundsInsetX` check (B-01) — test failed, comparison corrected.
+- `MatchSim.removeEntity` wiped the carrier's `pickupBlockedId` (B-02) — loose-ball test failed, fixed.
+- `BotBrain.predictBall` used dot-definition/colon-call so `self` was `nil` (B-03) — test failed, changed to colon method.
+- Several test expectations/harness details corrected (B-04: config row regex, pass-lead comparison, Draw/run timing, position checks, bot call sites).
+
+## 2026-12-23 — Phase 3.6/5: bot balancing and provisional rule tuning
+
+**Why:** Bot-only matches initially produced endless steal ping-pong (one probe: 3v3 over 123 s ended 0–0 Draw with 177 steals and 1 pass), and after slowing chasers, the opposite problem appeared (4v4 probe with `ChaseSpeedScale = 0.92`: 0 steals, 3 quick Red goals).
+
+**Changes (all in `src/shared/Config.luau` unless noted)**
+- Added `StealBackBlockSeconds = 1.1` (O-14) and per-entity `stealReadyAt` in `MatchSim.luau` (`setupKickoff`, `addEntity`, `replaceEntity` preserve, tackle sets dispossessed cat's lockout and clears tackler's).
+- Adjusted movement tiers: `HumanSpeed = 17.5`, `HumanCarrierSpeed = 18.7`, `BotSpeed = 19.0`, `BotCarrierSpeed = 16.9`, `Acceleration = 0`.
+- Formation became mirror-friendly in X: `{2.5,0}, {-5,-8}, {14,8}, {-14,10}, {9,-4}` (slot 1 kickoff taker, slot 2 forward).
+- `BotBrain.luau`: chasing a held ball runs at `ChaseSpeedScale` (0.85), but sprints at `UrgentChaseSpeedScale` (0.99) once the carrier is in the chaser's own half (`carrier.x * attackDir(team) < 2`); sideline dodge decision with `DodgeLookahead = 11.0`, `DodgeLaneWidth = 4.5`, `DodgeSideStep = 5.5`.
+- Defaults kept at `TeamSize = 3` (range 3–5), `DurationSeconds = 120`, `ScoreLimit = 3`.
+- `MatchService.luau`: `tryAdmitHuman` now replaces the team's **lowest-slot** bot (O-16, slot 1 kickoff taker) instead of the highest-slot bot, so a joining human enters the play immediately; `MatchService:onPlayerAdded` now calls `self:promoteSpectators()` with a colon (B-06).
+- Temporary `tests/_probe.luau` was used for bot-pacing measurements and deleted before committing.
+
+**Checks (probe runs, `lune run tests/_probe`, since deleted):** intermediate probes recorded 3v3 `0-0 Draw, 177 steals` at `ChaseSpeedScale = 1.0`; 3v3 `3-0` in 29.1 s at 0.92; 4v4 `0-3` in 21.3 s with 0 steals at 0.92; after the urgent-chase rule, 3v3 `0-3` in 33.2 s (9 passes, 6 catches, 18 steals), 4v4 `3-2` in 47.6 s (40 passes, 23 catches, 17 steals), 5v5 `3-2` in 44.3 s (33 passes, 21 catches, 14 steals). Final suite results are recorded in `TESTING.md`.
+
+**Errors:** none outstanding at the end of this step; "pacing fast / balance not human-playtested" remains a documented provisional caveat.
+
+## 2026-12-23 — Studio runtime verification (Play Solo)
+
+**Actions**
+- First Studio inspection showed only sky because the place being viewed was a stale 48 KB placeholder with no working arena/scripts (B-07). Rebuilt from the final sources with `scripts/build.ps1`.
+- Ran Studio automation helpers kept outside the repo (`%TEMP%\opencode\shot.ps1`, `click.ps1`, `holdkeys.ps1`, `combo.ps1`) to launch `build/BALL_HUNT.rbxlx`, click Play, capture window screenshots and inject keyboard input. One existing user Studio window ("Place1") was left untouched; only our own Studio PIDs were closed afterwards.
+- **Bug found via Studio server log:** `ServerScriptService.BallHuntServer.MatchService:315: attempt to index nil with 'humanOrder'` (from `self.promoteSpectators()` dot-call in `onPlayerAdded`). Fixed to colon call (B-06), rebuilt (160,980 → 161,750 bytes with the `tryAdmitHuman` slot change) and re-ran Studio.
+- **Final Studio run (PID 8264, 161,750-byte build):** log showed `[BallHunt] server ready (v0.1.0) - 1718 arena instances` and `[BallHunt] client ready (touchMode=false)`, with no `FLog::CreatorError` lines. Captured frames show the full arena, HUD, countdown, GO, live possession/steal feedback, passes, goals, `BLUE WINS! 3 – 2 RED` result panel and auto-rematch (`MATCH 2` → `MATCH 7` → `MATCH 12`).
+- Synthetic input: held `D` for 3000 ms with a Space tap at 1500 ms. First helper attempt failed on a PowerShell byte cast (no input sent); after fixing the cast, the `YOU` cat moved from the centre spot to the right flank and the HUD showed `RED PASS` at 1:57.
+- Screenshots copied to `docs/media/`: `studio_countdown.png`, `studio_go_kickoff.png`, `studio_pass_in_flight.png`, `studio_inplay_match.png`, `studio_match_over.png`.
+
+**Why:** The brief requires real Roblox Studio testing and evidence, not just code generation or Lune tests.
+
+**Checks:** see `TESTING.md` T-005/T-006. Studio was then closed and the stale lock file removed.
+
+**Errors:** B-06, B-07, B-08 and helper cast issue — all fixed (B-08: added `Lighting.Technology = Future` to `default.project.json` after the legacy-lighting migration prompt).
+
+## 2026-12-23 — Phase 6: final tests, final build and documentation
+
+**Actions**
+- Ran `powershell -ExecutionPolicy Bypass -File scripts/test.ps1` on the final code → exit 0, **59 passed, 0 failed** (14 compiles + 8 config + 14 simulation + 15 rules + 8 bots).
+- Ran `powershell -ExecutionPolicy Bypass -File scripts/build.ps1` → `build/BALL_HUNT.rbxlx`, **161,750 bytes**, SHA-256 `9A80DF5ED80664869307AA82E3AE50BEA9A3D8D8992CA56C9FB909A55AF635B1`.
+- Updated `README.md`, `PROJECT_PLAN.md`, `PROJECT_STATUS.md`, `DECISIONS.md`, `TESTING.md`, `WORK_LOG.md`, `HANDOFF.md` with the verified results, provisional values, unverified items and next steps.
+- Committed the delivery on `main`.
+
+**Checks:** test run and build above; docs match the repository contents and evidence files.
+
+**Errors / caveats:** mobile/touch controls, other viewport sizes, multi-client Local Server and publishing were **not** verified and are recorded as such. No paid services or uploaded assets were used.
