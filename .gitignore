@@ -1,0 +1,17 @@
+# Local tool binaries (fetched by scripts/bootstrap-tools.ps1)
+tools/bin/
+
+# Build outputs are generated; keep the build folder in git via .gitkeep
+build/*.rbxl
+build/*.rbxlx
+build/*.rbxm
+build/*.rbxmx
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+__pycache__/
+*.pyc
+.vscode/
+.idea/
