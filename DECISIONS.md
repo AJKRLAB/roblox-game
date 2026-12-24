@@ -64,3 +64,28 @@ Pacing note for the owner: with the current provisional values, bot-only matches
 | 2026-12-23 | O-01..O-15 | Recorded configurable provisional defaults to enable autonomous delivery; flagged for owner approval. | Agent |
 | 2026-12-23 | O-01..O-15 | Filled in final implemented values after bot-simulation balancing (2:00/3-goal/3v3; steal grace 0.65 s; pass 44 studs/s, 0.35 s cooldown, 0.22 s lead; bot speed tiers and dodge values). | Agent |
 | 2026-12-23 | O-14, O-15, O-16 | Added O-14 steal-back lockout (1.1 s), O-15 speed tiers + mirror-friendly formation, O-16 lowest-slot bot replacement for joining humans; renumbered persistence and publishing to O-17/O-18 to remove the ID clash, added O-19 runtime rates. | Agent |
+| 2026-12-24 | D-01..D-12 | Recorded Part II decisions in `PROJECT_PLAN.md` §17 (see Part II section below). | Agent |
+| 2026-12-24 | D-13, D-14 | Added D-13 (sprite pipeline via `WritePixelsBuffer`) and D-14 (kick details + edge-case fix) after the Studio probe and Stage 1 tests. | Agent |
+
+---
+
+# Part II — 3D redesign decisions (Master Prompt v2)
+
+Recorded in detail in `PROJECT_PLAN.md` §17; summary of the operative choices:
+
+| ID | Decision | Status |
+| --- | --- | --- |
+| D-01 | Keep pure-Luau `MatchSim` (X/Z) as authoritative rules engine; 3D world is presentation. | Implemented (Stage 1) |
+| D-02 | Cats and rugby ball are original 2D pixel-art sprites generated offline (`tools/art/gen_sprites.py`), rasterised client-side into `EditableImage`s; reference PNGs are style targets only, never shipped or loaded at runtime. | Implemented (data); client factory in Stage 2 |
+| D-03 | Sprites rendered as upright billboards with a ground shadow ellipse; fallback = upright voxel-pixel part billboards if EditableImage is unavailable. | Stage 2 |
+| D-04 | Large stadium pitch 160×96 studs (20×12 tiles of 8) at world origin z=1600; lobby at origin, neon hall at origin z=220. | Config done (Stage 1); builders in Stages 4/6 |
+| D-05 | Third-person orbit camera per zone (`CameraMath.luau` pure math; `CameraController` client adapter). | Math done (Stage 1); controller in Stage 6 |
+| D-06 | Kick = long loose directional kick, cooldown-gated, light drag, anyone intercepts, direct kick goal counts once for kicker's team (attribution cleared on pickup/bounce/expiry). | Implemented + tested (Stage 1) |
+| D-07 | Exact modes 1v1–5v5 (`Matchmaking.Modes = {1..5}`); per-mode FIFO queues; one stadium match room at a time. | Pure queue done (Stage 1); server wiring in Stage 5 |
+| D-08 | Balanced teams; queue handles leave/disconnect/full queue/insufficient players/stadium busy; bots backfill after 8 s wait, always labelled `" [BOT]"`/badge; switchable via `Matchmaking.AllowBotBackfill`. | Pure queue done (Stage 1); UI badges in Stage 5 |
+| D-09 | Controls: PC WASD/arrows camera-relative, Space Pass, E Kick, right-mouse drag camera; mobile left joystick, Pass/Kick buttons, right-half drag camera. | Stages 6–7 |
+| D-10 | Result overlay returns players to lobby; no forced auto-rematch for humans. Session-only stats/settings (no DataStore v1). Shop button and reference extra arrow-up touch button deferred. | Stages 5/7 |
+| D-11 | No uploaded or paid assets; built-in Studio `rbxasset://sounds/*` only. | Ongoing |
+| D-12 | Git: all work on `3d-redesign`; `main` never modified or merged; commit per milestone. | Ongoing |
+| D-13 | **Sprite API:** `EditableImage:WritePixelsBuffer(Vector2.zero, size, rgbaBuffer)` → `Content.fromObject(img)` → `ImageLabel.ImageContent` with `ResampleMode = Enum.ResamplerMode.Pixelated`. `WritePixels`/`ReadPixels` do not exist in Studio 0.751. Cache one `EditableImage` per generated frame. | Verified by Studio probe (T-008b) |
+| D-14 | **Kick details:** speed 62, cooldown 1.2 s, attribution 2.2 s, drag 0.9, self-pickup block 0.4 s, aim = normalised input else facing. A kick crossing the opponent score line in the same tick as the back-wall bounce still scores (attribution kept for that check). | Implemented + tested (Stage 1) |

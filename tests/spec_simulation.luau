@@ -128,7 +128,7 @@ test("clamping: cats and ball never leave bounds and wrong-side runs do not scor
 	sim.ball.carrierId = "R1"
 	sim.ball.flight = nil
 	sim:setInput("R1", 0.5, 1)
-	events = H.step(sim, 6.5, nil, events)
+	events = H.step(sim, (maxX + 4) / (Config.Movement.BotCarrierSpeed * 0.4472136) + 0.2, nil, events)
 	local r1 = sim.entities.R1
 	t.near(r1.x, maxX, 1e-9, "carrier clamped on +X")
 	t.near(r1.z, maxZ, 1e-9, "carrier clamped on +Z")
@@ -139,14 +139,14 @@ test("clamping: cats and ball never leave bounds and wrong-side runs do not scor
 
 	-- Red 2 (non-carrier) also clamps at +maxX/+maxZ without stealing from Red 1.
 	sim:setInput("R2", 1, 1)
-	events = H.step(sim, 4.0, nil, events)
+	events = H.step(sim, (maxX * 2 + 4) / (Config.Movement.BotSpeed * 0.7071068) + 0.2, nil, events)
 	local r2 = sim.entities.R2
 	t.near(r2.x, maxX, 1e-9)
 	t.near(r2.z, maxZ, 1e-9)
 
 	-- Blue 2 (non-carrier) clamps at -maxX and cannot score from its own end.
 	sim:setInput("B2", -1, -1)
-	events = H.step(sim, 5.0, nil, events)
+	events = H.step(sim, (maxX + 12) / (Config.Movement.HumanSpeed * 0.7071068) + 0.2, nil, events)
 	local b2 = sim.entities.B2
 	t.near(b2.x, -maxX, 1e-9)
 	t.near(b2.z, -maxZ, 1e-9)

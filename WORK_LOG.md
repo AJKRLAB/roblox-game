@@ -98,3 +98,20 @@ Chronological record. Newest entries are appended at the bottom. Every meaningfu
 **Checks:** test run and build above; docs match the repository contents and evidence files.
 
 **Errors / caveats:** mobile/touch controls, other viewport sizes, multi-client Local Server and publishing were **not** verified and are recorded as such. No paid services or uploaded assets were used.
+
+## 2026-12-24 — Master Prompt v2 Part II: Stage 0 and Stage 1
+
+**Actions**
+- Read `BALL_HUNT_Master_Development_Prompt(1).pdf` (4 pages) and both embedded reference images; copied them to `docs/reference/`.
+- Wrote `PROJECT_PLAN.md` Part II (§9–§21: gap analysis, architecture, 9-stage plan, test plan, decisions D-01…D-12, risks, acceptance mapping) and `PROJECT_PROGRESS.md`; committed as `cbd7c9b` on `visual-redesign` (pushed to `origin/visual-redesign`; `main` untouched at `4b7e7e6`).
+- Created branch `3d-redesign` from `cbd7c9b`.
+- **Sprite-API spike:** built a minimal probe place (`%TEMP%\opencode\probe`) and ran it in Studio 0.751 Play Solo. First attempt failed on a UTF-8 BOM in the generated script (`U+FEFF` error) and a second run sent F5 to a leftover Studio window; killed stray Studio processes, re-ran cleanly. Results: `AssetService:CreateEditableImage` OK; `WritePixels`/`ReadPixels` are **not** members of `EditableImage` in this build; `WritePixelsBuffer`/`ReadPixelsBuffer` exist; `Content.fromObject` + `ImageLabel.ImageContent` OK; `ResampleMode = Enum.ResamplerMode.Pixelated` OK; `GuiService:GetGuiInset()` = 0,0 in Studio.
+- **Config v0.2.0:** 160×96 pitch (20×12 tiles of 8) at world origin z=1600; third-person camera sections (Match/Lobby/Hall/Menu); Kick tunables; `MinTeamSize=1`; new `Lobby`, `Hall`, `Matchmaking` sections; `validate()` updated.
+- **MatchSim:** added `requestKick` (loose long kick with cooldown, light drag, self-pickup block, kick attribution window, kick-goal rule for the kicker's team, snapshot fields). Fixed back-wall-vs-goal-line edge case so a kick crossing the score line in the same tick as the wall bounce still counts.
+- **New pure modules:** `CameraMath.luau`, `LobbyLogic.luau`, `Matchmaking.luau` (no Roblox APIs).
+- **Art generator:** wrote `tools/art/gen_sprites.py` (48×58 chibi Blue/Red cats: Idle 3, Run 4, Kick 3, Pass 3, Celebrate 3 × front/back = 32 frames; 40×34 rugby ball Tilt/TiltAlt/Spin; 17 icons); emits `src/shared/SpriteData.luau` and preview PNGs in `docs/media/stage2_art/`. Fixed missing palette order keys `S` and `W` found by the new sprite spec.
+- **Tests:** updated `spec_config`, `spec_simulation`, `spec_rules` for the new pitch/modes/camera; added `spec_world`, `spec_sprites`, `spec_matchmaking`, `spec_kick`; registered them in `tests/run.luau`. Result: **94 passed, 0 failed**.
+
+**Checks:** see `TESTING.md` T-008 (Stage 1 Lune + probe); evidence committed on `3d-redesign`.
+
+**Errors:** B-10 BOM in probe script; B-11 leftover Studio window stole F5; B-12 `WritePixels` removed from EditableImage API (use `WritePixelsBuffer`); B-13 palette order missing `S`/`W`; B-14 kick cleared on wall bounce before goal check; B-15 `LobbyLogic` used `script.Parent` (broke Lune require) — all fixed.

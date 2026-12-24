@@ -54,6 +54,7 @@ local function newBallTable()
 		pickupBlockedId = nil :: string?,
 		pickupBlockedUntil = 0,
 		bounces = 0,
+		kick = nil :: any,
 	}
 end
 
@@ -140,6 +141,7 @@ local function resetBallPos(self: any)
 	ball.pickupBlockedId = nil
 	ball.pickupBlockedUntil = 0
 	ball.bounces = 0
+	ball.kick = nil
 end
 
 function MatchSim:updateHeldBallPosition()
@@ -178,6 +180,7 @@ function MatchSim:resetPositions(kickoffTeam: string)
 			e.facingZ = 0
 			e.passReadyAt = 0
 			e.stealReadyAt = 0
+			e.kickReadyAt = 0
 		end
 	end
 
@@ -283,6 +286,7 @@ function MatchSim:addEntity(id: string, team: string, isBot: boolean, displayNam
 		facingZ = 0,
 		passReadyAt = 0,
 		stealReadyAt = 0,
+		kickReadyAt = 0,
 	}
 	self.entities[id] = entity
 	table.insert(self.order, id)
@@ -324,6 +328,7 @@ function MatchSim:removeEntity(id: string): any?
 		local speed = self.config.Movement.HumanSpeed * 0.35
 		ball.carrierId = nil
 		ball.flight = nil
+		ball.kick = nil
 		ball.x = clamp(e.x, -(self.config.Arena.HalfLength - self.config.Arena.BoundsInsetX), self.config.Arena.HalfLength - self.config.Arena.BoundsInsetX)
 		ball.z = clamp(e.z, -(self.config.Arena.HalfWidth - self.config.Arena.BoundsInsetZ), self.config.Arena.HalfWidth - self.config.Arena.BoundsInsetZ)
 		ball.vx = dirX * speed
@@ -381,6 +386,7 @@ function MatchSim:replaceEntity(oldId: string, newId: string, isBot: boolean, di
 		facingZ = old.facingZ,
 		passReadyAt = old.passReadyAt,
 		stealReadyAt = old.stealReadyAt or 0,
+		kickReadyAt = old.kickReadyAt or 0,
 	}
 	self.entities[oldId] = nil
 	self.entities[newId] = entity
@@ -432,6 +438,7 @@ function MatchSim:clearEntities()
 	self.ball.pickupBlockedId = nil
 	self.ball.pickupBlockedUntil = 0
 	self.ball.graceUntil = 0
+	self.ball.kick = nil
 end
 
 -- ----------------------------------------------------------------- input ----
@@ -553,6 +560,7 @@ function MatchSim:requestPass(id: string): (boolean, string?)
 	end
 
 	ball.carrierId = nil
+	ball.kick = nil
 	ball.x = startX
 	ball.z = startZ
 	ball.vx = dirX * cfg.Ball.PassSpeed
@@ -590,6 +598,73 @@ function MatchSim:requestPass(id: string): (boolean, string?)
 	return true, target.id
 end
 
+
+-- Requests a long, loose directional kick from `id` (the carrier). The ball
+-- leaves with high speed and light drag for a short attribution window; any
+-- cat (including the kicker after a short self-block) can pick it up, and if
+-- the kicked ball crosses the opponent goal line it counts for the kicker's
+-- team exactly once. Uses the carrier's movement input as aim, else facing.
+function MatchSim:requestKick(id: string): (boolean, string?)
+	if self.phase ~= "Playing" then
+		return false, "not_playing"
+	end
+	local ball = self.ball
+	local carrier = self.entities[id]
+	if not carrier or ball.carrierId ~= id then
+		return false, "not_carrier"
+	end
+	if self.now < (carrier.kickReadyAt or 0) then
+		return false, "cooldown"
+	end
+
+	local cfg = self.config
+	local aimX = carrier.inputX
+	local aimZ = carrier.inputZ
+	local mag = math.sqrt(aimX * aimX + aimZ * aimZ)
+	if mag < 0.15 then
+		aimX = carrier.facingX
+		aimZ = carrier.facingZ
+	else
+		aimX /= mag
+		aimZ /= mag
+	end
+
+	local maxX = cfg.Arena.HalfLength - cfg.Arena.BoundsInsetX
+	local maxZ = cfg.Arena.HalfWidth - cfg.Arena.BoundsInsetZ
+	local startX = clamp(carrier.x + aimX * 0.95, -maxX, maxX)
+	local startZ = clamp(carrier.z + aimZ * 0.95, -maxZ, maxZ)
+
+	ball.carrierId = nil
+	ball.flight = nil
+	ball.x = startX
+	ball.z = startZ
+	ball.vx = aimX * cfg.Ball.KickSpeed
+	ball.vz = aimZ * cfg.Ball.KickSpeed
+	ball.lastTeam = carrier.team
+	ball.graceUntil = 0
+	ball.bounces = 0
+	ball.pickupBlockedId = carrier.id
+	ball.pickupBlockedUntil = self.now + (cfg.Ball.KickPickupBlockSeconds or 0.4)
+	ball.kick = {
+		fromId = carrier.id,
+		team = carrier.team,
+		time = 0,
+	}
+	carrier.kickReadyAt = self.now + cfg.Ball.KickCooldownSeconds
+	self:pushEvent({
+		type = "kick",
+		playerId = carrier.id,
+		team = carrier.team,
+		x = startX,
+		z = startZ,
+		dirX = aimX,
+		dirZ = aimZ,
+		vx = ball.vx,
+		vz = ball.vz,
+	})
+	return true, nil
+end
+
 -- ------------------------------------------------------------ possession ----
 
 local function giveBall(self: any, entity: any, method: string)
@@ -597,6 +672,7 @@ local function giveBall(self: any, entity: any, method: string)
 	local ball = self.ball
 	ball.carrierId = entity.id
 	ball.flight = nil
+	ball.kick = nil
 	ball.vx = entity.vx
 	ball.vz = entity.vz
 	ball.lastTeam = entity.team
@@ -818,10 +894,20 @@ local function updateBall(self: any, dt: number)
 		return
 	end
 
-	-- Loose ball: drag to a stop with soft bounces.
+	-- Loose ball: drag to a stop with soft bounces. A recently kicked ball
+	-- keeps its attribution for a short flight window and uses lighter drag.
+	local kicked = ball.kick ~= nil
+	if ball.kick then
+		ball.kick.time += dt
+		if ball.kick.time > cfg.Ball.KickFlightSeconds then
+			ball.kick = nil
+			kicked = false
+		end
+	end
 	local speed = math.sqrt(ball.vx * ball.vx + ball.vz * ball.vz)
 	if speed > 0 then
-		local decay = math.exp(-cfg.Ball.LooseDrag * dt)
+		local drag = if kicked then cfg.Ball.KickDrag else cfg.Ball.LooseDrag
+		local decay = math.exp(-drag * dt)
 		ball.vx *= decay
 		ball.vz *= decay
 		if speed * decay < cfg.Ball.LooseStopSpeed then
@@ -833,6 +919,21 @@ local function updateBall(self: any, dt: number)
 	ball.z += ball.vz * dt
 	local hit = bounceBallInBounds(self, cfg.Ball.BounceDamping)
 	if hit then
+		-- A kick that reaches the opponent end line is evaluated by
+		-- checkKickGoal right after updateBall; keep its attribution for that
+		-- check even though the ball has already touched the back wall.
+		local keepKick = false
+		if ball.kick then
+			local scoreX = cfg.Arena.HalfLength - cfg.Arena.ScoreLineInset
+			if ball.kick.team == "Blue" and ball.x >= scoreX - EPSILON then
+				keepKick = true
+			elseif ball.kick.team == "Red" and ball.x <= -scoreX + EPSILON then
+				keepKick = true
+			end
+		end
+		if not keepKick then
+			ball.kick = nil
+		end
 		local remaining = math.sqrt(ball.vx * ball.vx + ball.vz * ball.vz)
 		if remaining > 1.2 then
 			self:pushEvent({ type = "ball_bounce", x = ball.x, z = ball.z, team = nil, bounces = ball.bounces })
@@ -873,6 +974,38 @@ local function finishMatch(self: any, reason: string)
 	})
 end
 
+local function awardGoal(self: any, team: string, scorerId: string, x: number, z: number, viaKick: boolean, timeWouldExpire: boolean): boolean
+	local cfg = self.config
+	self.scores[team] += 1
+	self.lastScorer = team
+	self.ball.kick = nil
+	self:pushEvent({
+		type = "goal",
+		team = team,
+		playerId = scorerId,
+		x = x,
+		z = z,
+		scores = copyScores(self.scores),
+		matchNumber = self.matchNumber,
+		viaKick = viaKick,
+	})
+
+	local limitReached = self.scores[team] >= cfg.Match.ScoreLimit
+	if limitReached or timeWouldExpire then
+		finishMatch(self, if limitReached then "score_limit" else "time")
+	else
+		self.phase = "GoalPause"
+		self.phaseTimer = cfg.Match.GoalPauseSeconds
+		self.ball.carrierId = nil
+		self.ball.flight = nil
+		self.ball.kick = nil
+		self.ball.vx = 0
+		self.ball.vz = 0
+		self:clearInputs()
+	end
+	return true
+end
+
 local function checkGoal(self: any, carrier: any, timeWouldExpire: boolean): boolean
 	local cfg = self.config
 	local scoreX = cfg.Arena.HalfLength - cfg.Arena.ScoreLineInset
@@ -885,32 +1018,29 @@ local function checkGoal(self: any, carrier: any, timeWouldExpire: boolean): boo
 	if not team then
 		return false
 	end
+	return awardGoal(self, team, carrier.id, carrier.x, carrier.z, false, timeWouldExpire)
+end
 
-	self.scores[team] += 1
-	self.lastScorer = team
-	self:pushEvent({
-		type = "goal",
-		team = team,
-		playerId = carrier.id,
-		x = carrier.x,
-		z = carrier.z,
-		scores = copyScores(self.scores),
-		matchNumber = self.matchNumber,
-	})
-
-	local limitReached = self.scores[team] >= cfg.Match.ScoreLimit
-	if limitReached or timeWouldExpire then
-		finishMatch(self, if limitReached then "score_limit" else "time")
-	else
-		self.phase = "GoalPause"
-		self.phaseTimer = cfg.Match.GoalPauseSeconds
-		self.ball.carrierId = nil
-		self.ball.flight = nil
-		self.ball.vx = 0
-		self.ball.vz = 0
-		self:clearInputs()
+-- A kicked ball that crosses the opponent goal line while still attributed to
+-- the kick scores for the kicker's team (never for the other side / own goal).
+local function checkKickGoal(self: any, timeWouldExpire: boolean): boolean
+	local ball = self.ball
+	local kick = ball.kick
+	if not kick then
+		return false
 	end
-	return true
+	local cfg = self.config
+	local scoreX = cfg.Arena.HalfLength - cfg.Arena.ScoreLineInset
+	local team: string? = nil
+	if kick.team == "Blue" and ball.x >= scoreX - EPSILON then
+		team = "Blue"
+	elseif kick.team == "Red" and ball.x <= -scoreX + EPSILON then
+		team = "Red"
+	end
+	if not team then
+		return false
+	end
+	return awardGoal(self, team, kick.fromId, ball.x, ball.z, true, timeWouldExpire)
 end
 
 -- ---------------------------------------------------------- playing tick ----
@@ -978,6 +1108,9 @@ local function updatePlaying(self: any, dt: number)
 	else
 		-- 2b. Ball is in flight or loose.
 		updateBall(self, dt)
+		if checkKickGoal(self, timeWouldExpire) then
+			return
+		end
 
 		local winner = nil
 		if ball.flight then
@@ -1069,6 +1202,7 @@ end
 -- -------------------------------------------------------------- snapshots ---
 
 function MatchSim:getSnapshot()
+	local cfg = self.config
 	local ball = self.ball
 	local ballState = "loose"
 	local ballTeam: string? = nil
@@ -1124,6 +1258,13 @@ function MatchSim:getSnapshot()
 			state = ballState,
 			inFlight = ball.flight ~= nil,
 			flightTeam = if ball.flight then ball.flight.team else nil,
+			kicked = ball.kick ~= nil,
+			kickerTeam = if ball.kick then ball.kick.team else nil,
+			kickerId = if ball.kick then ball.kick.fromId else nil,
+			arc = if ball.flight
+				then math.clamp(ball.flight.time / cfg.Ball.PassFlightSeconds, 0, 1)
+				elseif ball.kick then math.clamp(ball.kick.time / cfg.Ball.KickFlightSeconds, 0, 1)
+				else 0,
 		},
 		entities = entities,
 		serverTime = self.now,

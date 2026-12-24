@@ -24,7 +24,7 @@ test("Blue scores at +X, conceding Red restarts, and positions reset", function(
 
 	-- Running toward Blue's own end (-X) must not score.
 	sim:setInput("B1", -1, 0)
-	local events = H.step(sim, 2.6)
+	local events = H.step(sim, (Config.maxX() + 4) / Config.Movement.HumanCarrierSpeed + 0.2)
 	t.near(H.count(events, "goal"), 0)
 	t.equal(sim.ball.carrierId, "B1", "Blue 1 keeps the ball at its own end")
 	t.near(b1.x, -Config.maxX(), 1e-9, "carrier stops at -maxX")

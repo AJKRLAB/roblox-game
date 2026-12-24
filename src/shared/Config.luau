@@ -9,32 +9,61 @@
 
 local Config = {}
 
-Config.Version = "0.1.0"
+Config.Version = "0.2.0"
 
 Config.Teams = { "Blue", "Red" }
 
 Config.Arena = {
-	-- Spacious pitch per the reference art: 90 x 55 studs (18 x 11 tiles).
-	HalfLength = 45, -- playable X: -45 (Blue goal) .. +45 (Red goal)
-	HalfWidth = 27.5, -- playable Z: -27.5 .. +27.5
-	TileSize = 5, -- 18 x 11 checkerboard tiles
-	ScoreLineInset = 0.8, -- goal line sits 0.8 studs inside each end
-	BoundsInsetX = 0.65, -- cat centers cannot pass this inset (out-of-bounds = clamp)
-	BoundsInsetZ = 0.75,
-	FenceOffsetX = 2.8, -- fence sits outside the pitch
-	FenceOffsetZ = 2.6,
+	-- Large stadium pitch (Master Prompt v2): 160 x 96 studs = 20 x 12 tiles of 8.
+	-- Playable X: -80 (Blue goal) .. +80 (Red goal); Z: -48 .. +48.
+	HalfLength = 80,
+	HalfWidth = 48,
+	TileSize = 8, -- 20 x 12 checkerboard tiles
+	ScoreLineInset = 1.2, -- goal line sits 1.2 studs inside each end
+	BoundsInsetX = 1.0, -- cat centers cannot pass this inset (out-of-bounds = clamp)
+	BoundsInsetZ = 1.2,
+	FenceOffsetX = 3.5, -- perimeter boards sit outside the pitch
+	FenceOffsetZ = 3.0,
+	-- World placement of the stadium zone (lobby and hall live far away so
+	-- only the active zone is ever framed by the camera).
+	Origin = { x = 0, y = 0, z = 1600 },
 }
 
+-- Third-person camera (Master Prompt v2). Pure math lives in CameraMath.luau
+-- so Lune tests can verify offsets/clamps. Angles are in degrees here.
 Config.Camera = {
-	FieldOfView = 38, -- narrow vertical FOV gives an almost orthographic 2D look
-	-- A small tilt away from straight-down gives the fence, trees and cats
-	-- visible height like the reference art while keeping the pitch readable.
-	-- 0 = the original flat top-down view. Verified in Studio at 12.
-	TiltDegrees = 12,
-	HalfExtentX = 54.2, -- minimum half-width that must stay visible
-	HalfExtentZ = 36.2, -- minimum half-height that must stay visible
-	MinHeight = 45, -- camera distance from the pitch centre
-	MaxHeight = 420,
+	FieldOfView = 68,
+	Match = {
+		Distance = 25, -- studs behind the local cat
+		Height = 13, -- target offset height of the orbit base
+		PitchDegrees = 34, -- downward orbit pitch (clamped below)
+		MinPitchDegrees = 18,
+		MaxPitchDegrees = 58,
+		LookAhead = 2.5, -- aim slightly ahead of the local cat
+		BallBias = 0.22, -- aim toward the ball when it is near
+		FollowLerp = 9, -- smoothing factor per second
+	},
+	Lobby = {
+		Distance = 21,
+		Height = 9,
+		PitchDegrees = 26,
+		MinPitchDegrees = 12,
+		MaxPitchDegrees = 48,
+		FollowLerp = 10,
+	},
+	Hall = {
+		Distance = 22,
+		Height = 9,
+		PitchDegrees = 20,
+		FollowLerp = 10,
+	},
+	Menu = {
+		Position = { x = 0, y = 13, z = 52 },
+		LookAt = { x = 0, y = 4.5, z = 4 },
+		FieldOfView = 60,
+	},
+	YawSensitivity = 0.22, -- degrees per pixel of drag
+	PitchSensitivity = 0.16,
 }
 
 -- PROVISIONAL (O-15): the ball carrier is slightly FASTER than a chaser.
@@ -76,13 +105,19 @@ Config.Ball = {
 	LooseStopSpeed = 0.6,
 	PassAimMinDot = -0.35, -- candidates behind this aim cone are only fallback options
 	MaxPassRange = 55,
+	-- Kick (Master Prompt v2): a long, loose, cooldown-gated directional kick.
+	KickSpeed = 62,
+	KickCooldownSeconds = 1.2,
+	KickFlightSeconds = 2.2, -- attribution window while the kicked ball flies
+	KickDrag = 0.9, -- light drag while the kick is attributed (long travel)
+	KickPickupBlockSeconds = 0.4, -- the kicker cannot instantly re-grab it
 }
 
 Config.Match = {
 	-- Team size is the number of cats per team at full strength. The rules and
 	-- formation support any value from MinTeamSize through MaxTeamSize.
 	TeamSize = 3,
-	MinTeamSize = 3,
+	MinTeamSize = 1,
 	MaxTeamSize = 5,
 
 	-- PROVISIONAL (O-01): 2:00 regulation clock.
@@ -121,6 +156,32 @@ Config.Bots = {
 	DodgeLookahead = 11.0,
 	DodgeLaneWidth = 4.5,
 	DodgeSideStep = 5.5,
+}
+
+-- Lobby plaza, PLAY portal and neon matchmaking hall (zone-local bounds).
+Config.Lobby = {
+	Speed = 18,
+	Bounds = { MinX = -46, MaxX = 46, MinZ = -28, MaxZ = 40 },
+	Spawn = { x = 0, z = 26 },
+	BackSpawn = { x = 0, z = -21 },
+	-- Walking into the glowing doorway triggers the transition to the hall.
+	Portal = { x = 0, z = -29, HalfWidth = 6.5, TriggerZ = -25.5 },
+}
+Config.Hall = {
+	Origin = { x = 0, y = 0, z = 220 },
+	Speed = 18,
+	Bounds = { MinX = -22, MaxX = 22, MinZ = -18, MaxZ = 18 },
+	Spawn = { x = 0, z = 11 },
+}
+Config.Matchmaking = {
+	Modes = { 1, 2, 3, 4, 5 },
+	AllowBotBackfill = true,
+	BotFillDelaySeconds = 8,
+	BotNames = { "Mochi", "Biscuit", "Pebble", "Nori", "Sprout", "Pepper", "Mango", "Clover", "Dash", "Tango" },
+	BotSuffix = " [BOT]",
+	ResultSeconds = 6,
+	QueueSyncHz = 4,
+	LobbySyncHz = 12,
 }
 
 -- Kickoff / formation layout, expressed for a team attacking toward +X and
@@ -180,8 +241,20 @@ function Config.validate(): { string }
 	if match.TeamSize < match.MinTeamSize or match.TeamSize > match.MaxTeamSize then
 		table.insert(problems, "Match.TeamSize must be within MinTeamSize..MaxTeamSize")
 	end
-	if match.MinTeamSize < 3 or match.MaxTeamSize > 5 then
-		table.insert(problems, "Team sizes must stay within 3..5 (brief requirement)")
+	if match.MinTeamSize < 1 or match.MaxTeamSize > 5 then
+		table.insert(problems, "Team sizes must stay within 1..5 (modes 1v1..5v5)")
+	end
+	if b.KickSpeed <= 0 or b.KickCooldownSeconds <= 0 or b.KickFlightSeconds <= 0 or b.KickDrag <= 0 then
+		table.insert(problems, "Ball kick values must be > 0")
+	end
+	if not Config.Matchmaking or #Config.Matchmaking.Modes == 0 then
+		table.insert(problems, "Matchmaking.Modes must list the selectable modes")
+	else
+		for _, mode in ipairs(Config.Matchmaking.Modes) do
+			if mode < match.MinTeamSize or mode > match.MaxTeamSize then
+				table.insert(problems, "Matchmaking.Modes contains a team size outside MinTeamSize..MaxTeamSize")
+			end
+		end
 	end
 	if #Config.Formation < match.MaxTeamSize then
 		table.insert(problems, "Formation must define at least MaxTeamSize slots")
@@ -207,8 +280,9 @@ function Config.validate(): { string }
 	if Config.Camera.FieldOfView <= 0 or Config.Camera.FieldOfView >= 120 then
 		table.insert(problems, "Camera.FieldOfView must be between 0 and 120")
 	end
-	if (Config.Camera.TiltDegrees or 0) < 0 or (Config.Camera.TiltDegrees or 0) >= 60 then
-		table.insert(problems, "Camera.TiltDegrees must be within 0..60")
+	local cm = Config.Camera.Match
+	if cm.Distance <= 0 or cm.MinPitchDegrees < 5 or cm.MaxPitchDegrees > 80 or cm.MinPitchDegrees >= cm.MaxPitchDegrees then
+		table.insert(problems, "Camera.Match orbit values are invalid")
 	end
 	if match.InitialKickoffTeam ~= "Blue" and match.InitialKickoffTeam ~= "Red" then
 		table.insert(problems, "Match.InitialKickoffTeam must be 'Blue' or 'Red'")

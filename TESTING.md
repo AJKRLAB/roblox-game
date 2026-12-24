@@ -135,3 +135,43 @@ Studio's Output window cannot be typed into while Play is running without extra 
 - **ST-04 Multi-client:** Studio Test → Local Server with 2–3 players; even team split, bot replacement on join/leave, spectator overflow, human passing/stealing/scoring against bots in a network session. Not performed.
 - **Audio:** sound assets referenced are built-in Studio files; audible playback not verified in captured frames.
 - **P-01 Publishing:** not performed; owner-only.
+
+---
+
+# Part II — 3D Redesign testing (Master Prompt v2)
+
+## T-008 — Stage 1 automated tests (2026-12-24)
+
+Command: `powershell -ExecutionPolicy Bypass -File scripts/test.ps1` (Lune via `tools\bin\lune.exe run tests/run`).
+
+Result: **94 passed, 0 failed**.
+
+- **Syntax compile:** every `.luau` under `src/` compiles (12 files, including new `CameraMath`, `LobbyLogic`, `Matchmaking`, `SpriteData`).
+- **Config, camera and theme (8):** validate clean; 160×96 = 20×12 tiles of 8; modes 1..5 with `MinTeamSize=1`; score line 78.8 reachable inside maxX 79 / maxZ 46.8; third-person camera + kick tunables sane; Lobby/Hall/Matchmaking coherent; legacy `Theme.CatRows` intact; provisional rules in range.
+- **World: camera math, lobby portal and hall zones (8):** orbit offsets at yaw 0/±90 and pitch 30°; pose; camera-relative move vectors for yaw 0/−90 with preserved length; pitch clamps + follow smoothing + match default yaw (Blue −90 → +X, Red +90 → −X); ball aim bias; lobby step/clamp/NaN robustness; portal trigger edges; hall ↔ world round trip.
+- **Sprites: generated pixel-art data (6):** cat grids 48×58; 32 cat frames exist (5 actions × counts 3/4/3/3/3 × front/back), all rectangular and palettes complete for both teams; Blue/Red palettes complete with distinct fur; 3 ball frames 40×34 complete; 16 required UI/effect icons complete under `IconPalette`.
+- **Matchmaking (10):** capacities 2×mode; join/leave/duplicate/bad-mode; queue_full with real players; bot backfill after 8 s with `" [BOT]"` names and no bots in empty queues; backfill disabled waits forever; stadium busy keeps ready queue (`stadium_busy`); FIFO across modes; real player swaps a waiting bot; `getAllInfo`/`clear`.
+- **Simulation / rules / bots:** existing 45 checks pass on the 160×96 pitch after time-based movement durations.
+- **Kick (9):** guards (not playing/not carrier/cooldown); aim from normalized input or facing with `kick` event; attribution expiry after `KickFlightSeconds`; kick goal once for kicker's team (`viaKick`), no double score, conceding restart; back-wall-inside-goal edge case; own-end kick never scores and clears attribution; teammate/opponent pickups clear attribution; kicker self-pickup block then regains.
+
+### Studio API probe (T-008b)
+
+Place `%TEMP%\opencode\probe\probe.rbxlx` (Rojo-built), Studio 0.751, Play Solo, log `0.751.0.7511598_20261224T160353Z_Studio_82666_last.log`:
+
+| API | Result |
+| --- | --- |
+| `AssetService.CreateEditableImage` / `:CreateEditableImage({Size=Vector2.new(4,4)})` | OK → `EditableImage` |
+| `EditableImage:WritePixels` / `:ReadPixels` | **not a valid member** in this build |
+| `EditableImage:WritePixelsBuffer` / `:ReadPixelsBuffer` | functions present |
+| `Content.fromObject(img)` | OK |
+| `ImageLabel.ImageContent = Content.fromObject(img)` | OK (`Content{SourceType=Object, Object=EditableImage}`) |
+| `Enum.ResamplerMode.Pixelated`, `ImageLabel.ResampleMode = Pixelated` | OK |
+| `GuiService:GetGuiInset()` | `0, 0` in Studio Play Solo |
+
+**Decision impact:** sprite rendering uses `EditableImage:WritePixelsBuffer` (RGBA bytes) + `Content.fromObject` + `ImageContent` + `ResampleMode.Pixelated`; upright part billboards also stay as the documented fallback.
+
+## Not run — Part II at this point
+
+- In-game rendering of sprites in Studio (Stage 2 viewer) — NOT RUN yet.
+- Mobile/device emulation, physical mobile device, Local Server multi-client — NOT RUN (will be attempted in Stage 9).
+- Visual approval checkpoint for cats/ball — PENDING owner response (Stage 2).

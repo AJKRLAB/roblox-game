@@ -93,8 +93,12 @@ end
 print("\n== Logic specs ==")
 local suites = {
 	require("./spec_config"),
+	require("./spec_world"),
+	require("./spec_sprites"),
+	require("./spec_matchmaking"),
 	require("./spec_simulation"),
 	require("./spec_rules"),
+	require("./spec_kick"),
 	require("./spec_bots"),
 }
 

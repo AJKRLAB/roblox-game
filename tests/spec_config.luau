@@ -1,4 +1,4 @@
--- Spec: pure Config sanity, camera fit math and static Theme grid checks.
+-- Spec: pure Config sanity and static Theme grid checks.
 
 local fs = require("@lune/fs")
 local Config = require("../src/shared/Config")
@@ -14,26 +14,31 @@ test("Config.validate reports no problems", function(t)
 	t.equal(#problems, 0, "unexpected config problems: " .. table.concat(problems, "; "))
 end)
 
-test("Arena is a 90 x 55 stud pitch split into 18 x 11 tiles of 5", function(t)
-	t.equal(Config.Arena.HalfLength * 2, 90)
-	t.equal(Config.Arena.HalfWidth * 2, 55)
-	t.equal(Config.Arena.TileSize, 5)
-	t.equal((Config.Arena.HalfLength * 2) / Config.Arena.TileSize, 18)
-	t.equal((Config.Arena.HalfWidth * 2) / Config.Arena.TileSize, 11)
+test("Arena is a 160 x 96 stud pitch split into 20 x 12 tiles of 8", function(t)
+	t.equal(Config.Arena.HalfLength * 2, 160)
+	t.equal(Config.Arena.HalfWidth * 2, 96)
+	t.equal(Config.Arena.TileSize, 8)
+	t.equal((Config.Arena.HalfLength * 2) / Config.Arena.TileSize, 20)
+	t.equal((Config.Arena.HalfWidth * 2) / Config.Arena.TileSize, 12)
+	t.equal(Config.Arena.Origin.z, 1600, "stadium zone sits away from the lobby")
 end)
 
-test("Teams can field 3 to 5 cats each", function(t)
-	t.equal(Config.Match.MinTeamSize, 3)
+test("Teams can field 1 to 5 cats each; modes list 1v1 to 5v5", function(t)
+	t.equal(Config.Match.MinTeamSize, 1)
 	t.equal(Config.Match.MaxTeamSize, 5)
-	t.ok(Config.Match.TeamSize >= 3 and Config.Match.TeamSize <= 5, "default TeamSize outside 3..5")
+	t.ok(Config.Match.TeamSize >= 1 and Config.Match.TeamSize <= 5, "default TeamSize outside 1..5")
 	t.ok(#Config.Formation >= 5, "formation must define five slots")
+	t.equal(#Config.Matchmaking.Modes, 5)
+	for i = 1, 5 do
+		t.equal(Config.Matchmaking.Modes[i], i)
+	end
 end)
 
 test("Score line is reachable inside the player movement bounds", function(t)
 	local scoreX = Config.scoreLineX()
-	t.equal(scoreX, 44.2)
-	t.equal(Config.maxX(), 44.35)
-	t.equal(Config.maxZ(), 26.75)
+	t.near(scoreX, 78.8, 1e-9)
+	t.near(Config.maxX(), 79, 1e-9)
+	t.near(Config.maxZ(), 46.8, 1e-9)
 	t.ok(scoreX <= Config.maxX(), "cats cannot reach the scoring line")
 	t.ok(Config.Arena.ScoreLineInset > Config.Arena.BoundsInsetX, "the goal line is inside the reachable area")
 	t.ok(Config.Arena.ScoreLineInset < Config.Arena.HalfLength, "the goal line is inside the pitch")
@@ -47,28 +52,32 @@ test("Direction helpers agree: Blue attacks +X, Red attacks -X", function(t)
 	t.equal(Config.otherTeam("Red"), "Blue")
 end)
 
-test("Fixed camera fits 16:9, 21:9, 4:3 and 9:16 viewports within limits", function(t)
+test("Third-person camera config is sane and kick tunables are positive", function(t)
 	local cam = Config.Camera
-	local tanHalf = math.tan(math.rad(cam.FieldOfView * 0.5))
-	local tilt = math.rad(cam.TiltDegrees or 0)
-	local sinT, cosT = math.sin(tilt), math.cos(tilt)
-	local aspects = { 16 / 9, 21 / 9, 4 / 3, 9 / 16 }
-	for _, aspect in ipairs(aspects) do
-		local farShift = sinT * cam.HalfExtentZ
-		local heightForZ = (cam.HalfExtentZ * cosT) / tanHalf + farShift
-		local heightForX = cam.HalfExtentX / (aspect * tanHalf) + farShift
-		local height = math.clamp(math.max(heightForZ, heightForX), cam.MinHeight, cam.MaxHeight)
-		local farDepth = height - farShift
-		local halfVisW = farDepth * tanHalf * aspect
-		local halfVisH = farDepth * tanHalf
-		t.ok(halfVisW >= cam.HalfExtentX - 1e-6, string.format("aspect %.3f too narrow", aspect))
-		t.ok(halfVisH >= cam.HalfExtentZ * cosT - 1e-6, string.format("aspect %.3f too short", aspect))
-		t.ok(height >= cam.MinHeight and height <= cam.MaxHeight)
+	t.ok(cam.FieldOfView > 30 and cam.FieldOfView < 100)
+	for _, zone in ipairs({ "Match", "Lobby", "Hall" }) do
+		local z = cam[zone]
+		t.ok(z.Distance > 0, zone .. " distance > 0")
+		t.ok(z.Height > 0, zone .. " height > 0")
+		t.ok(z.PitchDegrees > 0 and z.PitchDegrees < 80, zone .. " pitch readable")
+		t.ok(z.FollowLerp > 0, zone .. " follow lerp > 0")
 	end
-	-- The visible half-width/height must cover fence, path and tree line.
-	t.ok(cam.HalfExtentX >= Config.Arena.HalfLength + Config.Arena.FenceOffsetX + 4, "camera too narrow for side garden")
-	t.ok(cam.HalfExtentZ >= Config.Arena.HalfWidth + Config.Arena.FenceOffsetZ + 5, "camera too short for top/bottom garden")
-	t.ok(cam.TiltDegrees >= 0 and cam.TiltDegrees < 45, "camera tilt must stay in a readable range")
+	local m = cam.Match
+	t.ok(m.MinPitchDegrees < m.PitchDegrees and m.PitchDegrees < m.MaxPitchDegrees)
+	t.ok(cam.Lobby.MinPitchDegrees < cam.Lobby.PitchDegrees and cam.Lobby.PitchDegrees < cam.Lobby.MaxPitchDegrees)
+	t.ok(cam.Menu.Position.z > cam.Menu.LookAt.z, "menu camera looks toward the plaza")
+	local b = Config.Ball
+	t.ok(b.KickSpeed > b.PassSpeed, "kick travels faster than a pass")
+	t.ok(b.KickCooldownSeconds > 0 and b.KickFlightSeconds > 0 and b.KickDrag > 0 and b.KickPickupBlockSeconds >= 0)
+end)
+
+test("Lobby, hall and matchmaking defaults are coherent", function(t)
+	t.ok(Config.Lobby.Spawn.z > Config.Lobby.Portal.TriggerZ, "lobby spawn is in front of the portal")
+	t.ok(Config.Lobby.Portal.TriggerZ > Config.Lobby.Bounds.MinZ, "portal trigger is reachable inside the plaza")
+	t.ok(Config.Hall.Origin.z ~= Config.Arena.Origin.z and Config.Hall.Origin.z ~= Config.Lobby.Portal.z)
+	t.ok(Config.Matchmaking.BotFillDelaySeconds > 0)
+	t.ok(#Config.Matchmaking.BotNames >= 5)
+	t.equal(Config.Matchmaking.BotSuffix, " [BOT]")
 end)
 
 test("Theme cat grids: 21 x 23 rows, valid keys, both palettes define every key", function(t)
