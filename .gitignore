@@ -1,5 +1,7 @@
 # Local tool binaries (fetched by scripts/bootstrap-tools.ps1; kept outside git)
-tools/
+tools/*
+# Project-authored art generator sources are tracked (only tool binaries are ignored)
+!tools/art/
 
 # Build outputs are generated; keep the build folder in git via .gitkeep
 build/*.rbxl
