@@ -27,6 +27,9 @@
         "$className": "StarterPlayerScripts",
         "BallHuntClient": {
           "$path": "src/client"
+        },
+        "SpriteKit": {
+          "$path": "src/spritekit"
         }
       }
     }

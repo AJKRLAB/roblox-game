@@ -1,0 +1,54 @@
+{
+  "name": "SpriteViewer",
+  "servePort": 34873,
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "FilteringEnabled": true
+      }
+    },
+    "Players": {
+      "$className": "Players",
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "Technology": "Future",
+        "ClockTime": 14.5,
+        "Brightness": 2,
+        "Ambient": [0.62, 0.66, 0.74],
+        "OutdoorAmbient": [0.62, 0.66, 0.74],
+        "GeographicLatitude": 45
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "BallHunt": {
+        "$path": "../src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "SpriteViewerServer": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "SpriteViewer": {
+          "$path": "src/client"
+        },
+        "SpriteKit": {
+          "$path": "../src/spritekit"
+        }
+      }
+    }
+  }
+}

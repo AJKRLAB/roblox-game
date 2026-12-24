@@ -83,6 +83,9 @@ end
 print("== Syntax compile (Luau via @lune/luau) ==")
 local files = {}
 collectFiles("src", ".luau", files)
+if fs.isDir("viewer/src") then
+	collectFiles("viewer/src", ".luau", files)
+end
 table.sort(files)
 for _, path in ipairs(files) do
 	local source = fs.readFile(path)
@@ -95,6 +98,7 @@ local suites = {
 	require("./spec_config"),
 	require("./spec_world"),
 	require("./spec_sprites"),
+	require("./spec_animator"),
 	require("./spec_matchmaking"),
 	require("./spec_simulation"),
 	require("./spec_rules"),

@@ -115,3 +115,18 @@ Chronological record. Newest entries are appended at the bottom. Every meaningfu
 **Checks:** see `TESTING.md` T-008 (Stage 1 Lune + probe); evidence committed on `3d-redesign`.
 
 **Errors:** B-10 BOM in probe script; B-11 leftover Studio window stole F5; B-12 `WritePixels` removed from EditableImage API (use `WritePixelsBuffer`); B-13 palette order missing `S`/`W`; B-14 kick cleared on wall bounce before goal check; B-15 `LobbyLogic` used `script.Parent` (broke Lune require) — all fixed.
+
+## 2026-12-24 - Master Prompt v2 Part II: Stage 2 (sprites in engine)
+
+**Actions**
+- Wrote `src/shared/SpriteAnimator.luau` (pure) + `tests/spec_animator.luau`; registered in `tests/run.luau` (now also compiles `viewer/src/**.luau`).
+- Wrote `src/spritekit/SpriteFactory.luau` (EditableImage rasteriser, per-frame cache, `getFrame`/`applyToLabel`/`newImageLabel`/`isAvailable`/`clearCache`, team-coloured card fallback) and `src/spritekit/SpriteEntity.luau` (upright billboard quad + SurfaceGui + ground shadow, facing front/back, setMoving/play/setStaticFrame/setBallFrame, faceCamera, setPosition, destroy).
+- Added `StarterPlayerScripts.SpriteKit` (`src/spritekit`) to `default.project.json`.
+- Built temporary viewer place (`viewer/`, built to `%TEMP%\opencode\SpriteViewer.rbxlx`): 4 phases (hero, blue sheet, red sheet, icons), keys 1-4 pin, 5 resumes auto-cycle.
+- Studio Play Solo run #1: crashed at viewer line 80 (`Text` is not a valid member of `ImageLabel`, SpriteFactory fallback). Fixed `SpriteFactory.applyToLabel` fallback (no `.Text` on ImageLabel).
+- Studio Play Solo run #2 (PID 6520, log `0.751.0.7511598_20261224T163055Z_Studio_4843D_last.log`): `[BallHunt] viewer READY`, `sprites=true`; captured `docs/media/stage2_art/studio_viewer_{hero,blue_sheet,red_sheet,icons}.png` with `holdkeys.ps1`/`shot.ps1`.
+- Updated `PROJECT_PROGRESS.md`, `TESTING.md`, `ARCHITECTURE_AND_CONTROLS.md`, `DECISIONS.md` (D-15 visual checkpoint).
+
+**Checks:** 105/105 Lune tests; Studio in-engine screenshots inspected (pixel cats front/back all frames, ball Tilt/TiltAlt/Spin, icons).
+
+**Errors:** (1) `ImageLabel` has no `Text` member - fallback card is now colour-only. (2) `capture_viewer.ps1` log polling via `ReadAllText` never detected READY (lock / encoding) - kept looping until timeout; replaced by manual `holdkeys.ps1` + `shot.ps1` for this run. (3) First Studio log check showed stale READY from an old session - always pick the newest log and verify timestamp.
