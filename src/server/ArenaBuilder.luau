@@ -28,38 +28,38 @@ local function newRng(seed: number)
 end
 
 local C = {
-	PitchBase = Color3.fromRGB(45, 122, 64),
-	Shoulder = Color3.fromRGB(43, 126, 67),
-	OuterGrass = Color3.fromRGB(82, 172, 70),
-	OuterGrassPatch = Color3.fromRGB(71, 158, 63),
-	TileA = Color3.fromRGB(124, 220, 88),
-	TileB = Color3.fromRGB(101, 201, 74),
+	PitchBase = Color3.fromRGB(52, 137, 62),
+	Shoulder = Color3.fromRGB(48, 136, 66),
+	OuterGrass = Color3.fromRGB(92, 184, 74),
+	OuterGrassPatch = Color3.fromRGB(78, 168, 68),
+	TileA = Color3.fromRGB(124, 220, 84),
+	TileB = Color3.fromRGB(97, 197, 66),
 	White = Color3.fromRGB(255, 250, 236),
-	WoodPost = Color3.fromRGB(137, 80, 45),
-	WoodCap = Color3.fromRGB(218, 153, 88),
-	WoodRail = Color3.fromRGB(186, 120, 67),
-	WoodRailDark = Color3.fromRGB(133, 81, 46),
-	PathA = Color3.fromRGB(222, 207, 176),
-	PathB = Color3.fromRGB(201, 184, 151),
-	PathEdge = Color3.fromRGB(161, 141, 108),
-	Trunk = Color3.fromRGB(105, 69, 48),
-	TrunkDark = Color3.fromRGB(80, 52, 39),
-	Shadow = Color3.fromRGB(24, 72, 45),
+	WoodPost = Color3.fromRGB(139, 82, 42),
+	WoodCap = Color3.fromRGB(226, 162, 94),
+	WoodRail = Color3.fromRGB(196, 128, 70),
+	WoodRailDark = Color3.fromRGB(140, 84, 44),
+	PathA = Color3.fromRGB(226, 211, 180),
+	PathB = Color3.fromRGB(205, 188, 155),
+	PathEdge = Color3.fromRGB(165, 145, 112),
+	Trunk = Color3.fromRGB(108, 71, 49),
+	TrunkDark = Color3.fromRGB(82, 54, 40),
+	Shadow = Color3.fromRGB(22, 68, 42),
 	FlowerYellow = Color3.fromRGB(255, 214, 82),
 }
 
 local GREENS = {
-	deep = Color3.fromRGB(30, 107, 57),
-	mid = Color3.fromRGB(48, 142, 68),
-	light = Color3.fromRGB(86, 180, 82),
-	shine = Color3.fromRGB(134, 214, 103),
+	deep = Color3.fromRGB(28, 112, 56),
+	mid = Color3.fromRGB(50, 150, 66),
+	light = Color3.fromRGB(92, 190, 80),
+	shine = Color3.fromRGB(142, 222, 104),
 }
 
 local CHERRY = {
-	deep = Color3.fromRGB(202, 80, 148),
-	mid = Color3.fromRGB(238, 108, 176),
-	light = Color3.fromRGB(255, 145, 201),
-	shine = Color3.fromRGB(255, 198, 228),
+	deep = Color3.fromRGB(206, 76, 150),
+	mid = Color3.fromRGB(242, 104, 178),
+	light = Color3.fromRGB(255, 143, 202),
+	shine = Color3.fromRGB(255, 200, 230),
 }
 
 -- Forward declarations for helpers used before their definitions.
@@ -107,15 +107,15 @@ local function setProp(instance: Instance, prop: string, value: any)
 end
 
 local function configureLighting()
-	Lighting.ClockTime = 14.5
+	Lighting.ClockTime = 13.6
 	Lighting.GeographicLatitude = 0
-	Lighting.Brightness = 2.15
-	Lighting.Ambient = Color3.fromRGB(128, 136, 150)
-	Lighting.OutdoorAmbient = Color3.fromRGB(150, 155, 164)
-	Lighting.ColorShift_Top = Color3.fromRGB(255, 246, 224)
-	Lighting.ColorShift_Bottom = Color3.fromRGB(120, 130, 120)
+	Lighting.Brightness = 2.25
+	Lighting.Ambient = Color3.fromRGB(138, 146, 158)
+	Lighting.OutdoorAmbient = Color3.fromRGB(166, 172, 180)
+	Lighting.ColorShift_Top = Color3.fromRGB(255, 250, 235)
+	Lighting.ColorShift_Bottom = Color3.fromRGB(126, 138, 126)
 	Lighting.GlobalShadows = false
-	Lighting.EnvironmentDiffuseScale = 0.55
+	Lighting.EnvironmentDiffuseScale = 0.6
 	Lighting.EnvironmentSpecularScale = 0.08
 	Lighting.ExposureCompensation = 0.08
 	Lighting.FogEnd = 100000
@@ -129,15 +129,15 @@ local function configureLighting()
 	end
 	local grade = Instance.new("ColorCorrectionEffect")
 	grade.Name = "BH_ColorGrade"
-	grade.Brightness = 0.02
-	grade.Contrast = 0.05
-	grade.Saturation = 0.18
-	grade.TintColor = Color3.fromRGB(255, 252, 244)
+	grade.Brightness = 0.03
+	grade.Contrast = 0.06
+	grade.Saturation = 0.22
+	grade.TintColor = Color3.fromRGB(255, 253, 246)
 	grade.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "BH_Bloom"
-	bloom.Intensity = 0.28
+	bloom.Intensity = 0.3
 	bloom.Size = 18
 	bloom.Threshold = 1.35
 	bloom.Parent = Lighting
@@ -277,11 +277,11 @@ local function buildFence(root: Instance, fences: Folder)
 	local fx = halfL + A.FenceOffsetX
 	local fz = halfW + A.FenceOffsetZ
 	local baseY = -0.34
-	local postHeight = 2.75
+	local postHeight = 3.05
 	local postTop = baseY + postHeight
 
 	local function addPost(x: number, z: number, scale: number)
-		local w = 0.66 * scale
+		local w = 0.72 * scale
 		makePart(
 			fences,
 			"FencePost",
@@ -292,24 +292,24 @@ local function buildFence(root: Instance, fences: Folder)
 		makePart(
 			fences,
 			"FencePostCap",
-			Vector3.new(w + 0.26, 0.2, w + 0.26),
-			CFrame.new(x, baseY + postHeight * scale + 0.06, z),
+			Vector3.new(w + 0.3, 0.22, w + 0.3),
+			CFrame.new(x, baseY + postHeight * scale + 0.07, z),
 			C.WoodCap
 		)
 		makePart(
 			fences,
 			"FencePostBand",
-			Vector3.new(w + 0.08, 0.16, w + 0.08),
-			CFrame.new(x, baseY + postHeight * scale * 0.64, z),
+			Vector3.new(w + 0.1, 0.18, w + 0.1),
+			CFrame.new(x, baseY + postHeight * scale * 0.62, z),
 			C.WoodRailDark
 		)
 	end
 
-	-- Rails form a complete rectangle at three heights.
-	local railHeights = { 0.52, 1.25, 1.98 }
+	-- Plank rails at four heights with alternating warm wood tones.
+	local railHeights = { 0.5, 1.22, 1.94, 2.62 }
 	for i, h in ipairs(railHeights) do
-		local color = if i == 3 then C.WoodRail else if i == 2 then C.WoodCap else C.WoodRailDark
-		local w = if i == 2 then 0.34 else 0.3
+		local color = if i == 4 then C.WoodCap else if i % 2 == 0 then C.WoodRail else C.WoodRailDark
+		local w = if i == 4 then 0.4 else 0.36
 		local y = baseY + h
 		-- Long sides (constant Z)
 		for _, z in ipairs({ -fz, fz }) do
@@ -321,13 +321,30 @@ local function buildFence(root: Instance, fences: Folder)
 		end
 	end
 
+	-- Vertical pickets between the rails give the fence a hand-built look.
+	local picketIndex = 0
+	for x = -fx + 2.2, fx - 2.2, 2.2 do
+		picketIndex += 1
+		local color = if picketIndex % 3 == 0 then C.WoodRail else C.WoodPost
+		for _, z in ipairs({ -fz, fz }) do
+			makePart(fences, "FencePicket", Vector3.new(0.34, 2.15, 0.22), CFrame.new(x, baseY + 1.28, z), color)
+		end
+	end
+	for z = -fz + 2.2, fz - 2.2, 2.2 do
+		picketIndex += 1
+		local color = if picketIndex % 3 == 0 then C.WoodRail else C.WoodPost
+		for _, x in ipairs({ -fx, fx }) do
+			makePart(fences, "FencePicket", Vector3.new(0.22, 2.15, 0.34), CFrame.new(x, baseY + 1.28, z), color)
+		end
+	end
+
 	-- Posts along the long sides, skipping the corner positions handled below.
-	for x = -halfL, halfL, 5 do
+	for x = -fx + 5, fx - 5, 5 do
 		addPost(x, -fz, 1)
 		addPost(x, fz, 1)
 	end
 	-- Posts along the short sides.
-	for z = -20, 20, 5 do
+	for z = -fz + 5, fz - 5, 5 do
 		addPost(-fx, z, 1)
 		addPost(fx, z, 1)
 	end
@@ -353,10 +370,10 @@ local function buildFence(root: Instance, fences: Folder)
 
 	-- A warm inner trim line along the bottom of each fence inside the posts.
 	for _, z in ipairs({ -fz, fz }) do
-		makePart(fences, "FenceFootRail", Vector3.new(fx * 2 - 0.4, 0.16, 0.44), CFrame.new(0, baseY + 0.13, z), C.WoodRailDark)
+		makePart(fences, "FenceFootRail", Vector3.new(fx * 2 - 0.4, 0.18, 0.52), CFrame.new(0, baseY + 0.14, z), C.WoodRailDark)
 	end
 	for _, x in ipairs({ -fx, fx }) do
-		makePart(fences, "FenceFootRail", Vector3.new(0.44, 0.16, fz * 2 - 0.4), CFrame.new(x, baseY + 0.13, 0), C.WoodRailDark)
+		makePart(fences, "FenceFootRail", Vector3.new(0.52, 0.18, fz * 2 - 0.4), CFrame.new(x, baseY + 0.14, 0), C.WoodRailDark)
 	end
 end
 
@@ -443,7 +460,7 @@ local function buildPaths(decor: Folder)
 
 	-- Long sides: strips running left-right.
 	local idx = 0
-	for x = -44, 44, 2 do
+	for x = -math.floor(centerX), math.floor(centerX), 2 do
 		for _, sgn in ipairs({ -1, 1 }) do
 			local color = if (idx % 2) == 0 then C.PathA else C.PathB
 			makePart(
@@ -458,7 +475,7 @@ local function buildPaths(decor: Folder)
 	end
 	-- Short sides: strips running top-bottom.
 	idx = 0
-	for z = -24, 24, 2 do
+	for z = -math.floor(centerZ), math.floor(centerZ), 2 do
 		for _, sgn in ipairs({ -1, 1 }) do
 			local color = if (idx % 2) == 0 then C.PathB else C.PathA
 			makePart(
@@ -567,8 +584,22 @@ addTree = function(parent: Instance, x: number, z: number, kind: string, scale: 
 		{ Shape = Enum.PartType.Ball }
 	)
 
-	-- Flowering trees get a few pale petal clumps on top.
+	-- Chunky square leaf pixels break up the round silhouette into something
+	-- that reads as pixel art from the overhead camera.
+	for i = 0, 3 do
+		local ang = (i / 4) * 2 * PI + variant * 0.8
+		makePart(
+			parent,
+			"CanopyPixel",
+			Vector3.new(1.45 * scale, 0.95 * scale, 1.45 * scale),
+			CFrame.new(x + math.cos(ang) * 2.45 * scale, canopyY + (if i % 2 == 0 then 0.72 else 0.35) * scale, z + math.sin(ang) * 2.45 * scale),
+			if i % 2 == 0 then pal.mid else pal.light,
+			{ Shape = Enum.PartType.Block }
+		)
+	end
+
 	if kind == "cherry" then
+		-- Pale petal clumps on top.
 		local dots = {
 			{ 0.8, -0.9 },
 			{ -1.05, 0.55 },
@@ -583,6 +614,18 @@ addTree = function(parent: Instance, x: number, z: number, kind: string, scale: 
 				CFrame.new(x + d[1] * scale, canopyY + 1.92 * scale, z + d[2] * scale),
 				Color3.fromRGB(255, 223, 240),
 				{ Shape = Enum.PartType.Ball }
+			)
+		end
+		-- Fallen petals around the trunk.
+		for i = 1, 3 do
+			local ang = variant * 1.7 + i * 2.1
+			makePart(
+				parent,
+				"PetalPatch",
+				Vector3.new(1.15 * scale, 0.045, 0.85 * scale),
+				CFrame.new(x + math.cos(ang) * 2.4 * scale, baseY + 0.1, z + math.sin(ang) * 2.4 * scale) * CFrame.Angles(0, ang, 0),
+				Color3.fromRGB(255, 196, 222),
+				{ Shape = Enum.PartType.Ball, Transparency = 0.25 }
 			)
 		end
 	end
@@ -644,78 +687,94 @@ local function buildGarden(decor: Folder)
 	local bushes = newFolder(decor, "Bushes")
 	local flowers = newFolder(decor, "Flowers")
 
-	-- Primary tree line framing the pitch on top/bottom (visible in 16:9).
-	local topX = { -41.0, -28.0, -14.5, -0.5, 14.0, 27.5, 40.5 }
-	local topZ = { 29.7, 29.2, 30.0, 29.4, 30.1, 29.3, 29.8 }
-	local bottomX = { -40.2, -26.8, -13.2, 0.8, 14.2, 27.8, 41.0 }
-	local bottomZ = { -29.9, -29.3, -30.0, -29.5, -29.2, -30.1, -29.6 }
-	for i = 1, #topX do
-		local kind = if i % 2 == 0 then "green" else "cherry"
-		addTree(trees, topX[i], topZ[i], kind, 0.96 + (i % 3) * 0.035, i)
-	end
-	for i = 1, #bottomX do
-		local kind = if i % 2 == 1 then "green" else "cherry"
-		addTree(trees, bottomX[i], bottomZ[i], kind, 0.95 + (i % 3) * 0.04, i + 2)
-	end
+	local halfL = A.HalfLength
+	local halfW = A.HalfWidth
+	local fx = halfL + A.FenceOffsetX
+	local fz = halfW + A.FenceOffsetZ
 
-	-- Side trees: x around ±48.5, along the touchlines.
-	local sideZ = { -18.4, -6.4, 6.2, 18.2 }
-	for i = 1, #sideZ do
-		addTree(trees, -48.8, sideZ[i], if i % 2 == 0 then "cherry" else "green", 0.94 + (i % 2) * 0.06, i + 4)
-		addTree(trees, 48.8, sideZ[i], if i % 2 == 1 then "cherry" else "green", 0.95 + ((i + 1) % 2) * 0.05, i + 7)
-	end
-
-	-- Outer garden rows: fill wide screens, and keep tall/portrait screens lush.
-	local outerRows = {
-		{ z = 39.6, xs = { -52, -39, -26, -13, 0, 13, 26, 39, 52 }, kind = "mix" },
-		{ z = -39.6, xs = { -52, -39, -26, -13, 0, 13, 26, 39, 52 }, kind = "mix" },
-		{ z = 51.5, xs = { -44, -29, -15, 0, 15, 29, 44 }, kind = "mix" },
-		{ z = -51.5, xs = { -44, -29, -15, 0, 15, 29, 44 }, kind = "mix" },
-		{ z = 65.0, xs = { -34, -17, 0, 17, 34 }, kind = "mix" },
-		{ z = -65.0, xs = { -34, -17, 0, 17, 34 }, kind = "mix" },
+	-- Flower tufts on the shoulder strip between the pitch and the fence, so
+	-- the field edge feels planted instead of bare.
+	local edgeColors = {
+		Color3.fromRGB(255, 252, 242),
+		Color3.fromRGB(255, 213, 84),
+		Color3.fromRGB(255, 152, 197),
+		Color3.fromRGB(167, 183, 255),
 	}
+	local edgeRng = newRng(2027)
+	local function tuft(px: number, pz: number)
+		local base = edgeColors[(math.floor(edgeRng() * #edgeColors) + 1)]
+		for i = 1, 2 do
+			makePart(
+				flowers,
+				"EdgeFlower",
+				Vector3.new(0.3, 0.09, 0.3),
+				CFrame.new(px + (edgeRng() - 0.5) * 0.55, -0.245, pz + (edgeRng() - 0.5) * 0.55),
+				if i == 1 then C.FlowerYellow else base,
+				{ Shape = Enum.PartType.Ball }
+			)
+		end
+		makePart(
+			flowers,
+			"EdgeGrassTuft",
+			Vector3.new(0.16, 0.2, 0.16),
+			CFrame.new(px, -0.22, pz),
+			GREENS.light,
+			{ Shape = Enum.PartType.Block }
+		)
+	end
+	for _ = 1, 28 do
+		local along = -halfL + 4 + edgeRng() * (halfL * 2 - 8)
+		tuft(along, (if edgeRng() > 0.5 then 1 else -1) * (halfW + 0.7 + edgeRng() * 1.2))
+	end
+	for _ = 1, 16 do
+		local along = -halfW + 4 + edgeRng() * (halfW * 2 - 8)
+		tuft((if edgeRng() > 0.5 then 1 else -1) * (halfL + 0.8 + edgeRng() * 1.1), along)
+	end
+
 	local rng = newRng(7331)
-	local treeIndex = 20
-	for _, row in ipairs(outerRows) do
-		for i, x in ipairs(row.xs) do
+	local treeIndex = 0
+
+	-- Primary tree line framing the pitch, just beyond the fence.
+	for x = -halfL - 5, halfL + 5, 13.5 do
+		treeIndex += 1
+		addTree(trees, x + (rng() - 0.5) * 1.6, fz + 4.6 + (rng() - 0.5) * 1.4, if treeIndex % 3 == 0 then "green" else "cherry", 0.96 + rng() * 0.12, treeIndex)
+		addTree(trees, x + (rng() - 0.5) * 1.6, -(fz + 4.6) + (rng() - 0.5) * 1.4, if treeIndex % 3 == 0 then "cherry" else "green", 0.96 + rng() * 0.12, treeIndex + 3)
+	end
+	-- Side trees along the touchlines.
+	for z = -halfW + 2, halfW - 2, 12 do
+		treeIndex += 1
+		addTree(trees, fx + 6.2, z + (rng() - 0.5) * 1.4, if treeIndex % 2 == 0 then "cherry" else "green", 0.94 + rng() * 0.12, treeIndex)
+		treeIndex += 1
+		addTree(trees, -(fx + 6.2), z + (rng() - 0.5) * 1.4, if treeIndex % 2 == 0 then "green" else "cherry", 0.94 + rng() * 0.12, treeIndex)
+	end
+	-- Outer garden rows fill wide screens, and keep tall/portrait screens lush.
+	for _, extra in ipairs({ 14.5, 26.5, 40.5 }) do
+		for x = -halfL - 12, halfL + 12, 13 do
 			treeIndex += 1
-			local kind = if (i + treeIndex) % 2 == 0 then "cherry" else "green"
-			addTree(trees, x + (rng() - 0.5) * 1.6, row.z + (rng() - 0.5) * 1.8, kind, 0.92 + rng() * 0.22, treeIndex)
+			local kind = if treeIndex % 2 == 0 then "cherry" else "green"
+			addTree(trees, x + (rng() - 0.5) * 2.0, fz + extra + (rng() - 0.5) * 2.2, kind, 0.92 + rng() * 0.22, treeIndex)
+			addTree(trees, x + (rng() - 0.5) * 2.0, -(fz + extra) + (rng() - 0.5) * 2.2, kind, 0.92 + rng() * 0.22, treeIndex + 5)
 		end
 	end
-	-- Extra flank trees for 21:9 ultrawide monitors.
-	for _, x in ipairs({ -57.0, 57.0 }) do
-		for _, z in ipairs({ -23.5, -9.0, 6.0, 23.0 }) do
+	-- Extra flank trees for ultrawide monitors.
+	for _, sgn in ipairs({ -1, 1 }) do
+		for z = -halfW + 2, halfW - 2, 14 do
 			treeIndex += 1
-			addTree(trees, x + (rng() - 0.5) * 1.2, z + (rng() - 0.5) * 1.4, if treeIndex % 2 == 0 then "green" else "cherry", 0.92 + rng() * 0.14, treeIndex)
+			addTree(trees, sgn * (fx + 11) + (rng() - 0.5) * 1.6, z + (rng() - 0.5) * 1.8, if treeIndex % 2 == 0 then "green" else "cherry", 0.9 + rng() * 0.18, treeIndex)
 		end
 	end
 
 	-- Bushes between the path and the tree line.
-	local bushSpots = {
-		{ -34.5, 28.2, 0.95, true },
-		{ -21.2, 28.1, 0.85, false },
-		{ -7.2, 28.15, 0.9, true },
-		{ 7.2, 28.1, 0.82, false },
-		{ 21.0, 28.2, 0.95, true },
-		{ 34.2, 28.1, 0.86, false },
-		{ -34.0, -28.2, 0.9, false },
-		{ -20.2, -28.15, 0.86, true },
-		{ -6.4, -28.1, 0.95, false },
-		{ 7.6, -28.2, 0.88, true },
-		{ 21.0, -28.15, 0.9, false },
-		{ 34.6, -28.2, 0.92, true },
-		{ -46.2, -12.2, 0.85, true },
-		{ -46.1, 12.3, 0.9, false },
-		{ 46.2, -12.0, 0.88, false },
-		{ 46.1, 12.2, 0.86, true },
-		{ -44.6, 28.0, 0.8, false },
-		{ 44.6, 28.1, 0.82, true },
-		{ -44.5, -28.0, 0.8, true },
-		{ 44.6, -28.0, 0.8, false },
-	}
-	for _, b in ipairs(bushSpots) do
-		addBush(bushes, b[1], b[2], b[3], b[4])
+	local bushIndex = 0
+	for x = -halfL + 2, halfL - 2, 11 do
+		bushIndex += 1
+		addBush(bushes, x + (rng() - 0.5) * 2, fz + 3.4 + (rng() - 0.5) * 0.8, 0.8 + rng() * 0.18, bushIndex % 2 == 0)
+		addBush(bushes, x + (rng() - 0.5) * 2, -(fz + 3.4) + (rng() - 0.5) * 0.8, 0.8 + rng() * 0.18, bushIndex % 2 == 1)
+	end
+	for z = -halfW + 3, halfW - 3, 13 do
+		bushIndex += 1
+		addBush(bushes, fx + 3.6, z, 0.8 + rng() * 0.14, bushIndex % 2 == 0)
+		addBush(bushes, -(fx + 3.6), z, 0.8 + rng() * 0.14, bushIndex % 2 == 1)
 	end
 
 	-- Flower clusters scattered on the outer lawn (not on paths).
@@ -726,28 +785,28 @@ local function buildGarden(decor: Folder)
 		Color3.fromRGB(167, 183, 255),
 	}
 	local flowerRng = newRng(424242)
-	for i = 1, 46 do
+	for i = 1, 56 do
 		local x: number
 		local z: number
 		if i % 2 == 0 then
-			x = -52 + flowerRng() * 104
-			local zMag = 28.0 + flowerRng() * 6.2
+			x = -fx - 2 + flowerRng() * (fx * 2 + 4)
+			local zMag = fz + 3.0 + flowerRng() * 7.0
 			z = if flowerRng() > 0.5 then zMag else -zMag
 		else
-			z = -24 + flowerRng() * 48
-			local xMag = 46.2 + flowerRng() * 5.2
+			z = -fz + flowerRng() * (fz * 2)
+			local xMag = fx + 3.0 + flowerRng() * 6.0
 			x = if flowerRng() > 0.5 then xMag else -xMag
 		end
 		local baseColor = flowerColors[(i % #flowerColors) + 1]
 		local count = 2 + (i % 3)
 		for j = 1, count do
-			local fx = x + (flowerRng() - 0.5) * 1.5
-			local fz = z + (flowerRng() - 0.5) * 1.3
+			local px = x + (flowerRng() - 0.5) * 1.5
+			local pz = z + (flowerRng() - 0.5) * 1.3
 			makePart(
 				flowers,
 				"FlowerPetal",
 				Vector3.new(0.36, 0.1, 0.36),
-				CFrame.new(fx, -0.41, fz),
+				CFrame.new(px, -0.41, pz),
 				if j == 1 then C.FlowerYellow else baseColor,
 				{ Shape = Enum.PartType.Ball }
 			)
@@ -762,9 +821,9 @@ local function buildGarden(decor: Folder)
 		{ -1, -1 },
 		{ 1, -1 },
 	}) do
-		for i = 1, 4 do
-			local sx = corner[1] * (45.6 + stoneRng() * 5.5)
-			local sz = corner[2] * (28.2 + stoneRng() * 4.6)
+		for i = 1, 5 do
+			local sx = corner[1] * (fx + 1.8 + stoneRng() * 6.5)
+			local sz = corner[2] * (fz + 1.8 + stoneRng() * 5.5)
 			makePart(
 				decor,
 				"SteppingStone",

@@ -14,12 +14,12 @@ test("Config.validate reports no problems", function(t)
 	t.equal(#problems, 0, "unexpected config problems: " .. table.concat(problems, "; "))
 end)
 
-test("Arena is an 80 x 45 stud pitch split into 16 x 9 tiles of 5", function(t)
-	t.equal(Config.Arena.HalfLength * 2, 80)
-	t.equal(Config.Arena.HalfWidth * 2, 45)
+test("Arena is a 90 x 55 stud pitch split into 18 x 11 tiles of 5", function(t)
+	t.equal(Config.Arena.HalfLength * 2, 90)
+	t.equal(Config.Arena.HalfWidth * 2, 55)
 	t.equal(Config.Arena.TileSize, 5)
-	t.equal((Config.Arena.HalfLength * 2) / Config.Arena.TileSize, 16)
-	t.equal((Config.Arena.HalfWidth * 2) / Config.Arena.TileSize, 9)
+	t.equal((Config.Arena.HalfLength * 2) / Config.Arena.TileSize, 18)
+	t.equal((Config.Arena.HalfWidth * 2) / Config.Arena.TileSize, 11)
 end)
 
 test("Teams can field 3 to 5 cats each", function(t)
@@ -31,9 +31,9 @@ end)
 
 test("Score line is reachable inside the player movement bounds", function(t)
 	local scoreX = Config.scoreLineX()
-	t.equal(scoreX, 39.2)
-	t.equal(Config.maxX(), 39.35)
-	t.equal(Config.maxZ(), 21.75)
+	t.equal(scoreX, 44.2)
+	t.equal(Config.maxX(), 44.35)
+	t.equal(Config.maxZ(), 26.75)
 	t.ok(scoreX <= Config.maxX(), "cats cannot reach the scoring line")
 	t.ok(Config.Arena.ScoreLineInset > Config.Arena.BoundsInsetX, "the goal line is inside the reachable area")
 	t.ok(Config.Arena.ScoreLineInset < Config.Arena.HalfLength, "the goal line is inside the pitch")
@@ -50,19 +50,25 @@ end)
 test("Fixed camera fits 16:9, 21:9, 4:3 and 9:16 viewports within limits", function(t)
 	local cam = Config.Camera
 	local tanHalf = math.tan(math.rad(cam.FieldOfView * 0.5))
+	local tilt = math.rad(cam.TiltDegrees or 0)
+	local sinT, cosT = math.sin(tilt), math.cos(tilt)
 	local aspects = { 16 / 9, 21 / 9, 4 / 3, 9 / 16 }
 	for _, aspect in ipairs(aspects) do
-		local height = math.max(cam.HalfExtentZ / tanHalf, cam.HalfExtentX / (aspect * tanHalf))
-		height = math.clamp(height, cam.MinHeight, cam.MaxHeight)
-		local halfVisW = height * tanHalf * aspect
-		local halfVisH = height * tanHalf
+		local farShift = sinT * cam.HalfExtentZ
+		local heightForZ = (cam.HalfExtentZ * cosT) / tanHalf + farShift
+		local heightForX = cam.HalfExtentX / (aspect * tanHalf) + farShift
+		local height = math.clamp(math.max(heightForZ, heightForX), cam.MinHeight, cam.MaxHeight)
+		local farDepth = height - farShift
+		local halfVisW = farDepth * tanHalf * aspect
+		local halfVisH = farDepth * tanHalf
 		t.ok(halfVisW >= cam.HalfExtentX - 1e-6, string.format("aspect %.3f too narrow", aspect))
-		t.ok(halfVisH >= cam.HalfExtentZ - 1e-6, string.format("aspect %.3f too short", aspect))
+		t.ok(halfVisH >= cam.HalfExtentZ * cosT - 1e-6, string.format("aspect %.3f too short", aspect))
 		t.ok(height >= cam.MinHeight and height <= cam.MaxHeight)
 	end
 	-- The visible half-width/height must cover fence, path and tree line.
 	t.ok(cam.HalfExtentX >= Config.Arena.HalfLength + Config.Arena.FenceOffsetX + 4, "camera too narrow for side garden")
 	t.ok(cam.HalfExtentZ >= Config.Arena.HalfWidth + Config.Arena.FenceOffsetZ + 5, "camera too short for top/bottom garden")
+	t.ok(cam.TiltDegrees >= 0 and cam.TiltDegrees < 45, "camera tilt must stay in a readable range")
 end)
 
 test("Theme cat grids: 21 x 23 rows, valid keys, both palettes define every key", function(t)

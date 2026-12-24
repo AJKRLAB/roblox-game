@@ -78,6 +78,34 @@ local function frame(props: { [string]: any }): Frame
 	return f
 end
 
+-- A tiny code-built paw mark (pad + four toes) used beside the wordmark.
+local function pawIcon(parent: Instance, size: number, color: Color3): Frame
+	local holder = Instance.new("Frame")
+	holder.Name = "PawIcon"
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromOffset(size, size)
+	holder.Parent = parent
+	local function dot(name: string, x: number, y: number, w: number, h: number)
+		local d = Instance.new("Frame")
+		d.Name = name
+		d.BackgroundColor3 = color
+		d.BorderSizePixel = 0
+		d.AnchorPoint = Vector2.new(0.5, 0.5)
+		d.Position = UDim2.fromScale(x, y)
+		d.Size = UDim2.fromScale(w, h)
+		d.Parent = holder
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(1, 0)
+		c.Parent = d
+	end
+	dot("Pad", 0.5, 0.68, 0.52, 0.4)
+	dot("Toe1", 0.17, 0.34, 0.22, 0.26)
+	dot("Toe2", 0.39, 0.2, 0.22, 0.26)
+	dot("Toe3", 0.61, 0.2, 0.22, 0.26)
+	dot("Toe4", 0.83, 0.34, 0.22, 0.26)
+	return holder
+end
+
 local function formatClock(seconds: number): string
 	local s = math.max(0, math.ceil(seconds - 0.0001))
 	local m = math.floor(s / 60)
@@ -148,7 +176,7 @@ function Hud.new(player: Player, config: any, theme: any)
 	top.Name = "TopCluster"
 	top.AnchorPoint = Vector2.new(0.5, 0)
 	top.Position = UDim2.new(0.5, 0, 0, topInset + 6)
-	top.Size = UDim2.fromOffset(760, 150)
+	top.Size = UDim2.fromOffset(560, 150)
 	top.BackgroundTransparency = 1
 	top.Parent = root
 	self.topCluster = top
@@ -159,60 +187,47 @@ function Hud.new(player: Player, config: any, theme: any)
 
 	local bar = frame({
 		Name = "ScoreBar",
-		Size = UDim2.fromOffset(760, 96),
+		Position = UDim2.fromOffset(49, 0),
+		Size = UDim2.fromOffset(462, 92),
 		BackgroundColor3 = theme.Colors.Navy,
 		Parent = top,
 	})
-	corner(bar, 26)
+	corner(bar, 22)
 	gradient(bar, { [0] = theme.Colors.PanelNavy, [5] = theme.Colors.Navy, [10] = theme.Colors.DeepNavy }, 90)
 	stroke(bar, theme.Colors.Gold, 2.5, 0.15)
 
 	local blue = theme.Team.Blue
 	local red = theme.Team.Red
 
-	-- Blue side.
-	local bluePanel = frame({
-		Name = "BluePanel",
-		Position = UDim2.fromOffset(8, 8),
-		Size = UDim2.fromOffset(262, 80),
+	-- Blue pill + score (compact reference-style scoreboard).
+	local bluePill = frame({
+		Name = "BluePill",
+		Position = UDim2.fromOffset(10, 10),
+		Size = UDim2.fromOffset(140, 40),
 		BackgroundColor3 = blue.UI,
 		Parent = bar,
 	})
-	corner(bluePanel, 20)
-	gradient(bluePanel, { [0] = blue.Light, [5] = blue.Main, [10] = blue.UI }, 25)
-	stroke(bluePanel, Color3.fromRGB(255, 255, 255), 1.5, 0.72)
-
+	corner(bluePill, 20)
+	gradient(bluePill, { [0] = blue.Light, [5] = blue.Main, [10] = blue.UI }, 25)
+	stroke(bluePill, Color3.fromRGB(255, 255, 255), 1.5, 0.72)
 	label({
 		Name = "TeamName",
 		Text = "BLUE",
 		Font = theme.Fonts.Display,
-		TextSize = 28,
-		Position = UDim2.fromOffset(18, 9),
-		Size = UDim2.fromOffset(160, 32),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Parent = bluePanel,
-	})
-	label({
-		Name = "TeamSub",
-		Text = "BALL KEEPERS",
-		Font = theme.Fonts.Bold,
-		TextSize = 11,
-		TextColor3 = theme.Colors.Cream,
-		TextTransparency = 0.08,
-		Position = UDim2.fromOffset(19, 42),
-		Size = UDim2.fromOffset(160, 18),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Parent = bluePanel,
+		TextSize = 24,
+		Size = UDim2.fromScale(1, 1),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = bluePill,
 	})
 	local blueScore = label({
 		Name = "Score",
 		Text = "0",
 		Font = theme.Fonts.Display,
-		TextSize = 64,
-		Position = UDim2.fromOffset(152, 0),
-		Size = UDim2.fromOffset(98, 80),
+		TextSize = 46,
+		Position = UDim2.fromOffset(156, 0),
+		Size = UDim2.fromOffset(62, 58),
 		TextXAlignment = Enum.TextXAlignment.Right,
-		Parent = bluePanel,
+		Parent = bar,
 	})
 	local blueStroke = stroke(blueScore, theme.Colors.DeepNavy, 2.5, 0.25)
 	local blueScale = Instance.new("UIScale")
@@ -222,49 +237,35 @@ function Hud.new(player: Player, config: any, theme: any)
 	self.blueScoreScale = blueScale
 	self.blueStroke = blueStroke
 
-	-- Red side.
-	local redPanel = frame({
-		Name = "RedPanel",
-		Position = UDim2.fromOffset(490, 8),
-		Size = UDim2.fromOffset(262, 80),
+	-- Red pill + score.
+	local redPill = frame({
+		Name = "RedPill",
+		Position = UDim2.fromOffset(312, 10),
+		Size = UDim2.fromOffset(140, 40),
 		BackgroundColor3 = red.UI,
 		Parent = bar,
 	})
-	corner(redPanel, 20)
-	gradient(redPanel, { [0] = red.UI, [5] = red.Main, [10] = red.Light }, 25)
-	stroke(redPanel, Color3.fromRGB(255, 255, 255), 1.5, 0.72)
-
+	corner(redPill, 20)
+	gradient(redPill, { [0] = red.UI, [5] = red.Main, [10] = red.Light }, 25)
+	stroke(redPill, Color3.fromRGB(255, 255, 255), 1.5, 0.72)
 	label({
 		Name = "TeamName",
 		Text = "RED",
 		Font = theme.Fonts.Display,
-		TextSize = 28,
-		Position = UDim2.fromOffset(84, 9),
-		Size = UDim2.fromOffset(160, 32),
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Parent = redPanel,
-	})
-	label({
-		Name = "TeamSub",
-		Text = "HUNTERS",
-		Font = theme.Fonts.Bold,
-		TextSize = 11,
-		TextColor3 = theme.Colors.Cream,
-		TextTransparency = 0.08,
-		Position = UDim2.fromOffset(84, 42),
-		Size = UDim2.fromOffset(160, 18),
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Parent = redPanel,
+		TextSize = 24,
+		Size = UDim2.fromScale(1, 1),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = redPill,
 	})
 	local redScore = label({
 		Name = "Score",
 		Text = "0",
 		Font = theme.Fonts.Display,
-		TextSize = 64,
-		Position = UDim2.fromOffset(12, 0),
-		Size = UDim2.fromOffset(98, 80),
+		TextSize = 46,
+		Position = UDim2.fromOffset(244, 0),
+		Size = UDim2.fromOffset(62, 58),
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Parent = redPanel,
+		Parent = bar,
 	})
 	local redStroke = stroke(redScore, theme.Colors.DeepNavy, 2.5, 0.25)
 	local redScale = Instance.new("UIScale")
@@ -274,35 +275,27 @@ function Hud.new(player: Player, config: any, theme: any)
 	self.redScoreScale = redScale
 	self.redStroke = redStroke
 
-	-- Centre: title, clock, possession chip.
-	self.matchLabel = label({
-		Name = "MatchLabel",
-		Text = "BALL HUNT  •  MATCH 1",
-		Font = theme.Fonts.Heading,
-		TextSize = 11,
-		TextColor3 = theme.Colors.Gold,
-		Position = UDim2.fromOffset(270, 5),
-		Size = UDim2.fromOffset(220, 14),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = bar,
-	})
+	-- Centre paw divider between the scores.
+	local paw = pawIcon(bar, 24, theme.Colors.Gold)
+	paw.Position = UDim2.fromOffset(219, 17)
+
+	-- Second row: clock on the left, possession chip on the right.
 	self.timerLabel = label({
 		Name = "Timer",
 		Text = formatClock(config.Match.DurationSeconds),
 		Font = theme.Fonts.Display,
-		TextSize = 38,
-		Position = UDim2.fromOffset(270, 16),
-		Size = UDim2.fromOffset(220, 42),
-		TextXAlignment = Enum.TextXAlignment.Center,
+		TextSize = 24,
+		Position = UDim2.fromOffset(86, 56),
+		Size = UDim2.fromOffset(130, 28),
+		TextXAlignment = Enum.TextXAlignment.Right,
 		Parent = bar,
 	})
 	stroke(self.timerLabel, theme.Colors.DeepNavy, 2, 0.35)
 
 	local chip = frame({
 		Name = "PossessionChip",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 380, 0, 58),
-		Size = UDim2.fromOffset(140, 22),
+		Position = UDim2.fromOffset(226, 60),
+		Size = UDim2.fromOffset(150, 22),
 		BackgroundColor3 = Color3.fromRGB(62, 76, 104),
 		Parent = nil,
 	})
@@ -325,8 +318,8 @@ function Hud.new(player: Player, config: any, theme: any)
 	local tipPill = frame({
 		Name = "TipPill",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 106),
-		Size = UDim2.fromOffset(580, 32),
+		Position = UDim2.new(0.5, 0, 0, 100),
+		Size = UDim2.fromOffset(520, 32),
 		BackgroundColor3 = theme.Colors.Navy,
 		BackgroundTransparency = 0.18,
 		Parent = top,
@@ -350,7 +343,7 @@ function Hud.new(player: Player, config: any, theme: any)
 	local specBanner = frame({
 		Name = "SpectatorBanner",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, topInset + 122),
+		Position = UDim2.new(0.5, 0, 0, topInset + 146),
 		Size = UDim2.fromOffset(600, 46),
 		BackgroundColor3 = theme.Colors.Navy,
 		BackgroundTransparency = 0.06,
@@ -426,7 +419,7 @@ function Hud.new(player: Player, config: any, theme: any)
 	local announce = Instance.new("Frame")
 	announce.Name = "Announce"
 	announce.AnchorPoint = Vector2.new(0.5, 0.5)
-	announce.Position = UDim2.new(0.5, 0, 0.42, 0)
+	announce.Position = UDim2.new(0.5, 0, 0.58, 0)
 	announce.Size = UDim2.fromOffset(900, 220)
 	announce.BackgroundTransparency = 1
 	announce.Visible = false
@@ -468,13 +461,13 @@ function Hud.new(player: Player, config: any, theme: any)
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -24, 1, -26),
 		Size = UDim2.fromOffset(120, 120),
-		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundColor3 = theme.Colors.Navy,
 		Visible = true,
 		Parent = root,
 	})
 	corner(passBtn, 60)
-	gradient(passBtn, { [0] = Color3.fromRGB(190, 250, 120), [5] = theme.Colors.Lime, [10] = theme.Colors.Green }, 70)
-	stroke(passBtn, theme.Colors.Navy, 5, 0)
+	gradient(passBtn, { [0] = theme.Colors.PanelNavy, [5] = theme.Colors.Navy, [10] = theme.Colors.DeepNavy }, 90)
+	stroke(passBtn, theme.Colors.Lime, 4.5, 0.02)
 	local passScale = Instance.new("UIScale")
 	passScale.Scale = 1
 	passScale.Parent = passBtn
@@ -491,7 +484,7 @@ function Hud.new(player: Player, config: any, theme: any)
 		ZIndex = 2,
 	})
 	corner(passRing, 51)
-	stroke(passRing, Color3.fromRGB(255, 255, 255), 2, 0.65)
+	stroke(passRing, theme.Colors.Lime, 2.5, 0.3)
 
 	local passCool = frame({
 		Name = "PassCooldown",
@@ -528,7 +521,7 @@ function Hud.new(player: Player, config: any, theme: any)
 		Text = "SPACE",
 		Font = theme.Fonts.Heading,
 		TextSize = 12,
-		TextColor3 = theme.Colors.Cream,
+		TextColor3 = theme.Colors.Lime,
 		Position = UDim2.fromOffset(0, 66),
 		Size = UDim2.new(1, 0, 0, 20),
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -720,7 +713,7 @@ function Hud:relayout()
 	if vp.X < 1 or vp.Y < 1 then
 		return
 	end
-	local s = math.clamp((vp.X - 14) / 760, 0.44, 1.04)
+	local s = math.clamp((vp.X - 14) / 560, 0.52, 1.04)
 	-- On very short landscape screens keep some vertical room for gameplay.
 	s = math.min(s, math.max(0.5, vp.Y / 520))
 	self.topScale.Scale = s
@@ -853,7 +846,6 @@ function Hud:applySnapshot(snap: any)
 	local theme = self.theme
 
 	self.timerLabel.Text = formatClock(snap.clock or 0)
-	self.matchLabel.Text = "BALL HUNT  •  MATCH " .. tostring(snap.matchNumber or 1)
 	self:setScores(snap.scores, nil)
 	self:updatePossession(snap)
 

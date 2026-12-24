@@ -4,12 +4,13 @@
 
 local BallFactory = {}
 
-local BROWN = Color3.fromRGB(153, 72, 36)
-local BROWN_DARK = Color3.fromRGB(112, 48, 25)
-local CREAM = Color3.fromRGB(255, 246, 228)
-local LACE = Color3.fromRGB(255, 252, 244)
+local BROWN = Color3.fromRGB(172, 84, 40)
+local BROWN_DARK = Color3.fromRGB(126, 54, 26)
+local CREAM = Color3.fromRGB(255, 248, 232)
+local LACE = Color3.fromRGB(255, 253, 246)
 
-local BALL_Y = 0.72
+-- Held above the cat voxels so the tilted camera never hides it behind the carrier.
+local BALL_Y = 0.95
 
 local function newPart(name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material?): Part
 	local p = Instance.new("Part")
@@ -40,38 +41,44 @@ function BallFactory.create(parent: Instance?): Model
 	model.PrimaryPart = root
 
 	-- Ground shadow.
-	local shadow = newPart("Shadow", Vector3.new(1.25, 0.06, 1.02), CFrame.new(0, 0.055, 0.08), Color3.new(0, 0, 0))
+	local shadow = newPart("Shadow", Vector3.new(1.55, 0.06, 1.15), CFrame.new(0, 0.055, 0.08), Color3.new(0, 0, 0))
 	shadow.Shape = Enum.PartType.Ball
 	shadow.Transparency = 0.7
 	shadow.Parent = model
 
 	-- Main brown body (ellipsoid along X).
-	local body = newPart("Body", Vector3.new(1.42, 0.76, 0.9), CFrame.new(0, BALL_Y, 0), BROWN)
+	local body = newPart("Body", Vector3.new(1.8, 0.92, 1.06), CFrame.new(0, BALL_Y, 0), BROWN)
 	body.Shape = Enum.PartType.Ball
 	body.Parent = model
 
 	-- Slightly darker underside accent adds depth from above.
-	local belly = newPart("Belly", Vector3.new(1.2, 0.55, 0.8), CFrame.new(0, BALL_Y - 0.12, 0), BROWN_DARK)
+	local belly = newPart("Belly", Vector3.new(1.54, 0.7, 0.94), CFrame.new(0, BALL_Y - 0.14, 0), BROWN_DARK)
 	belly.Shape = Enum.PartType.Ball
 	belly.Parent = model
 
-	-- Cream bands near both pointed ends.
+	-- Thin cream end stripes (the reference ball has white bands, not caps).
 	for _, sgn in ipairs({ -1, 1 }) do
 		local band = newPart(
-			"EndBand",
-			Vector3.new(0.34, 0.77, 0.915),
-			CFrame.new(sgn * 0.47, BALL_Y, 0),
+			"EndStripe",
+			Vector3.new(0.18, 0.88, 1.02),
+			CFrame.new(sgn * 0.57, BALL_Y, 0),
 			CREAM
 		)
 		band.Shape = Enum.PartType.Ball
 		band.Parent = model
 	end
 
+	-- Cream side seams make the oval read as a rugby ball from above.
+	for _, sgn in ipairs({ -1, 1 }) do
+		local seam = newPart("SideSeam", Vector3.new(1.26, 0.08, 0.06), CFrame.new(0, BALL_Y, sgn * 0.53), CREAM)
+		seam.Parent = model
+	end
+
 	-- Laces across the top.
-	local laceBar = newPart("LaceBar", Vector3.new(0.52, 0.065, 0.09), CFrame.new(0, BALL_Y + 0.365, 0), LACE)
+	local laceBar = newPart("LaceBar", Vector3.new(0.6, 0.075, 0.11), CFrame.new(0, BALL_Y + 0.42, 0), LACE)
 	laceBar.Parent = model
-	for _, x in ipairs({ -0.19, 0, 0.19 }) do
-		local stitch = newPart("LaceStitch", Vector3.new(0.075, 0.07, 0.3), CFrame.new(x, BALL_Y + 0.37, 0), LACE)
+	for _, x in ipairs({ -0.21, 0, 0.21 }) do
+		local stitch = newPart("LaceStitch", Vector3.new(0.085, 0.08, 0.34), CFrame.new(x, BALL_Y + 0.425, 0), LACE)
 		stitch.Parent = model
 	end
 
@@ -79,8 +86,8 @@ function BallFactory.create(parent: Instance?): Model
 	local light = Instance.new("PointLight")
 	light.Name = "BallGlow"
 	light.Color = Color3.fromRGB(255, 226, 166)
-	light.Brightness = 0.65
-	light.Range = 6
+	light.Brightness = 0.9
+	light.Range = 7
 	light.Shadows = false
 	light.Parent = body
 

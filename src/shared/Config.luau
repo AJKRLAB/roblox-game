@@ -14,9 +14,10 @@ Config.Version = "0.1.0"
 Config.Teams = { "Blue", "Red" }
 
 Config.Arena = {
-	HalfLength = 40, -- playable X: -40 (Blue goal) .. +40 (Red goal)
-	HalfWidth = 22.5, -- playable Z: -22.5 .. +22.5
-	TileSize = 5, -- 16 x 9 checkerboard tiles
+	-- Spacious pitch per the reference art: 90 x 55 studs (18 x 11 tiles).
+	HalfLength = 45, -- playable X: -45 (Blue goal) .. +45 (Red goal)
+	HalfWidth = 27.5, -- playable Z: -27.5 .. +27.5
+	TileSize = 5, -- 18 x 11 checkerboard tiles
 	ScoreLineInset = 0.8, -- goal line sits 0.8 studs inside each end
 	BoundsInsetX = 0.65, -- cat centers cannot pass this inset (out-of-bounds = clamp)
 	BoundsInsetZ = 0.75,
@@ -26,9 +27,13 @@ Config.Arena = {
 
 Config.Camera = {
 	FieldOfView = 38, -- narrow vertical FOV gives an almost orthographic 2D look
-	HalfExtentX = 48.6, -- minimum half-width that must stay visible
-	HalfExtentZ = 30.8, -- minimum half-height that must stay visible
-	MinHeight = 45,
+	-- A small tilt away from straight-down gives the fence, trees and cats
+	-- visible height like the reference art while keeping the pitch readable.
+	-- 0 = the original flat top-down view. Verified in Studio at 12.
+	TiltDegrees = 12,
+	HalfExtentX = 54.2, -- minimum half-width that must stay visible
+	HalfExtentZ = 36.2, -- minimum half-height that must stay visible
+	MinHeight = 45, -- camera distance from the pitch centre
 	MaxHeight = 420,
 }
 
@@ -201,6 +206,9 @@ function Config.validate(): { string }
 	end
 	if Config.Camera.FieldOfView <= 0 or Config.Camera.FieldOfView >= 120 then
 		table.insert(problems, "Camera.FieldOfView must be between 0 and 120")
+	end
+	if (Config.Camera.TiltDegrees or 0) < 0 or (Config.Camera.TiltDegrees or 0) >= 60 then
+		table.insert(problems, "Camera.TiltDegrees must be within 0..60")
 	end
 	if match.InitialKickoffTeam ~= "Blue" and match.InitialKickoffTeam ~= "Red" then
 		table.insert(problems, "Match.InitialKickoffTeam must be 'Blue' or 'Red'")

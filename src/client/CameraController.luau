@@ -23,6 +23,9 @@ function CameraController.start()
 	local camera = getCamera()
 	local camConfig = Config.Camera
 	local tanHalfFov = math.tan(math.rad(camConfig.FieldOfView * 0.5))
+	local tilt = math.rad(math.clamp(camConfig.TiltDegrees or 0, 0, 60))
+	local sinTilt = math.sin(tilt)
+	local cosTilt = math.cos(tilt)
 	local lastViewportX = -1
 	local lastViewportY = -1
 	local lastHeight = -1
@@ -45,15 +48,20 @@ function CameraController.start()
 		lastViewportY = viewport.Y
 
 		local aspect = viewport.X / viewport.Y
-		-- Height needed to fit the arena's width and height bounds at the same time.
-		local heightForZ = camConfig.HalfExtentZ / tanHalfFov
-		local heightForX = camConfig.HalfExtentX / (aspect * tanHalfFov)
+		-- Distance needed to fit the arena's width and height bounds at the same
+		-- time. With a tilt the far edge of the pitch is the nearest-to-camera
+		-- extreme of the projected extent, so it is the limiting depth.
+		local farDepthShift = sinTilt * camConfig.HalfExtentZ
+		local heightForZ = (camConfig.HalfExtentZ * cosTilt) / tanHalfFov + farDepthShift
+		local heightForX = camConfig.HalfExtentX / (aspect * tanHalfFov) + farDepthShift
 		local height = math.clamp(math.max(heightForZ, heightForX), camConfig.MinHeight, camConfig.MaxHeight)
 		lastHeight = height
 
-		-- Looking straight down with world -Z mapped to screen up:
-		--   +X = right (Blue attacks right), -Z = up, +Z = down.
-		camera.CFrame = CFrame.lookAt(Vector3.new(0, height, 0), Vector3.new(0, 0, 0), Vector3.new(0, 0, -1))
+		-- World -Z maps to screen up (+X = right, Blue attacks right):
+		--   +X = right, -Z = up, +Z = down. The small tilt looks toward -Z so
+		--   vertical scenery stays visible without inverting the controls.
+		local position = Vector3.new(0, height * cosTilt, height * sinTilt)
+		camera.CFrame = CFrame.new(position) * CFrame.Angles(tilt - math.rad(90), 0, 0)
 	end
 
 	apply()

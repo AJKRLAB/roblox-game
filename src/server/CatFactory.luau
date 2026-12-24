@@ -11,8 +11,8 @@ local Theme = require(Shared.Theme)
 local CatFactory = {}
 
 local PIXEL = Theme.CatFootprintStuds / #Theme.CatRows[1]
-local PIXEL_THICKNESS = 0.36
-local PIXEL_Y = 0.28
+local PIXEL_THICKNESS = 0.42
+local PIXEL_Y = 0.3
 local ROW_MID = (#Theme.CatRows - 1) / 2
 
 local templateCache: { [string]: Model } = {}
@@ -50,10 +50,10 @@ local function buildTemplate(team: string): Model
 	root.Parent = model
 	model.PrimaryPart = root
 
-	-- Soft ground shadow.
+	-- Soft ground shadow, sized from the footprint so it scales with the cats.
 	local shadow = newPixel(
 		"Shadow",
-		Vector3.new(3.75, 0.06, 4.2),
+		Vector3.new(Theme.CatFootprintStuds * 0.8, 0.06, Theme.CatFootprintStuds * 0.9),
 		CFrame.new(0.12, 0.052, 0.16),
 		Theme.Colors.Shadow,
 		0.7
