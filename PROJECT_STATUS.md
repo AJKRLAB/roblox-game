@@ -1,138 +1,100 @@
 # BALL HUNT — Project Status
 
-> **New docs (UPDATED specification):** `MASTER_PLAN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`, `TECHNICAL_DOCUMENTATION.md`, `QA_CHECKLIST.md`, `AI_HANDOVER.md`, `KNOWN_ISSUES.md`. This file keeps the detailed history and the honest status.
+**Last updated:** 2026-12-26 (evening re-audit session — full UPDATED PDF, repository, tests and evidence screenshots re-inspected)
+**Current phase:** Phase 3 — Visual previews & design approval. Phases 0–1 are done for this session; the foundation (Phase 2) works but has three small gaps listed below.
+**Overall progress (verified accounting, not feature counting):** **≈79% implemented** (code exists, compiles, builds, logic unit-tested) · **≈50% verified** against the full UPDATED brief (evidence = Lune unit tests + Studio Play Solo only).
+**Newer numbers supersede the earlier "≈90% / ≈78%" estimates.** Those counted feature existence; this recount also weights the visual fidelity the six references require. See the table in §1.
 
-## Goal Celebration & Kickoff Reset — §15 of the UPDATED PDF (2026-12-26)
+> Source of truth: `BALL_HUNT_Master_Development_Specification_UPDATED.pdf` (16 pages, six reference images on pages 9–14, §15 Goal Celebration & Kickoff Reset + preview on page 16).
+> Another AI agent: read `AI_HANDOVER.md`, `PROJECT_STATUS.md` and `IMPLEMENTATION_PLAN.md` before changing anything.
 
-- **Gap found in audit:** old goal flow was `GoalPause` (2 s, ball parked where it was); no centre reset, no protected circle, no countdown, no `GoalCelebration`/`KickoffReset` phases.
-- **Implemented:** `Config` (1.2 s celebration, 3.0 s reset, 7-stud protect radius, `FormationReset`); `MatchSim` (`Playing → GoalCelebration → KickoffReset → Playing`, server timer, ball at centre, cats frozen and pushed outside the circle, `goal_reset` event, snapshot `goalReset`); `Hud` (GOAL!, "BLUE/RED SCORED!", `3s` countdown, "No one can reach the ball!"); `WorldRenderer` (cyan shield: ring + glow + ForceField wall, 3 parts, no collision); `Effects` (countdown ticks); `init.client` (banner driven by the snapshot).
-- **Unit tests:** `tests/spec_goal_reset.luau` (6 tests) + updates to rules/kick/bots/config; **115 passed, 0 failed**.
-- **Build:** `build/BALL_HUNT.rbxlx`, 463,265 bytes, SHA-256 `280d13de…0148d94`.
-- **Studio Play Solo (PC, 2026-12-26):** PASS for the visible sequence — GOAL! banner + "RED SCORED!", score 0–1, `3s → 2s → 1s` countdown with "No one can reach the ball!", cyan shield at centre, both cats at reset spots, play resumes at 1:54 with the ball at the conceding side. Evidence: `docs/media/stage3_9/stage10_goal_reset_preview*.png`; log `0.751.0.7511605_20261226T123541Z_Studio_34286_last.log` (`[BallHunt] server ready (v0.2.0) — 2107 world instances`, `[BallHunt] client ready`, `[BallHunt] match started mode=1v1 players=1`, `[BallHunt] match ended mode=1v1`; no game script errors).
-- **Design preview:** shown in the preview screenshot; owner response pending (10-minute rule → reference-locked version kept).
-- **NOT verified:** multi-client, touch match, phone portrait/tablet, result→lobby in newest build, audible sound, performance profiling, live published place.
+## 1. Weighted progress (verified, not estimated)
 
-## Published sprite bug (2026-12-25)
+Levels: **Impl** = code exists and compiles; **Verified** = evidence recorded (Lune test / Studio Play Solo / multi-client / device / live). Weights total 100.
 
-### Original problem
-- In the published experience the blue cat under the "YOU" label showed as a **blue square with the letter "B"**.
-- In local Roblox Studio (Play Solo) the same place showed the real blue pixel-art cat (Reference 2: blue cat under "YOU", PLAY portal, glowing circular spawn pad, trees/fences/road/lighting, bottom instruction UI).
-
-### Actual root cause
-- `src/spritekit/SpriteFactory.luau` draws sprites with `AssetService:CreateEditableImage` and `EditableImage:WritePixelsBuffer`.
-- Roblox blocks these APIs in published experiences unless the place owner is ID-verified and turns on **Experience Settings → Security → Allow Mesh / Image APIs**. Studio Play Solo does not apply this block, so the bug did not show locally.
-- When the API call failed, the old fallback drew a team-coloured card with a letter glyph. For the Blue team that glyph was `"B"`, which gave the blue square with "B". The same fallback also replaced the ball, icons, menu cats and faces.
-
-### Fix
-- `src/spritekit/SpriteFactory.luau` only (no new scripts, no new dependencies, no restricted APIs):
-  - Keep the EditableImage path when it works (Studio stays as before).
-  - Replace the fallback with a real pixel renderer: each sprite grid is merged into rectangles (horizontal runs merged vertically), then drawn as pooled `Frame`s inside the existing `ImageLabel`. It uses only normal GUI objects, so it works in published places, on PC and on mobile, with no image uploads.
-  - Rectangles are cached per sprite key; pixel frames are hidden when EditableImage succeeds.
-  - Attribute `SpriteRenderMode` is set to `"EditableImage"`, `"Pixels"` or `"Card"` for each label.
-  - The colour card with letter stays only as a last resort when grid data is missing.
-- Measured rectangle counts (worst case): cat 435, icons 149, ball 110–163 per frame.
-
-### Files
-- Modified: `src/spritekit/SpriteFactory.luau` (fallback renderer).
-- Unchanged consumers that use the same factory: `src/spritekit/SpriteEntity.luau`, `src/client/WorldRenderer.luau`, `src/client/MenuGui.luau`, `src/client/Hud.luau`, `src/client/ModeSelectGui.luau`.
-- Unchanged test hook: `Workspace:SetAttribute("ForceSpriteFallback", true)` — forces the non-EditableImage path in Studio to simulate the published condition.
-
-### Tests performed
-- Lune test runner (`./tools/bin/lune.exe run tests/run`): **110 passed, 0 failed**.
-- Rojo build (`./tools/bin/rojo.exe build default.project.json -o build/BALL_HUNT.rbxlx`): **OK**, 450548 bytes.
-- Studio Play Solo with `ForceSpriteFallback = true` (temp test place outside the repo, 2026-12-25 23:16Z): **sprite fallback works** — see "Forced-fallback Studio check" below. Screenshot saved as `docs/media/fallback_pixels_studio.png`.
-- Studio Play Solo with the normal path (EditableImage): not rerun after this change; the EditableImage code path was only changed to hide pixel frames on success.
-
-### Forced-fallback Studio check (2026-12-25, PASS)
-- Method: built a temp place outside the repo from the same source tree plus one server script that sets `Workspace:SetAttribute("ForceSpriteFallback", true)`. In Studio Play Solo this turns off EditableImage, which is the published-place condition.
-- Log lines in the Studio session:
-  - `[FallbackTest] ForceSpriteFallback set`
-  - `[BallHunt] server ready (v0.2.0) — 2107 world instances`
-  - `[BallHunt] client ready`
-  - `[BallHunt] match started mode=1v1 players=1`
-  - No sprite, module or script error from `BallHuntClient` / `SpriteKit` in the Output log.
-- Screenshot `docs/media/fallback_pixels_studio.png` (arena match view, 1v1, 1280×697): the blue cat under "YOU" is real pixel art (partly behind the red bot's name label), the red bot cat is real pixel art, the two HUD team faces (blue left, red right) are real pixel art, and the KICK / PASS buttons are real pixel art. **No blue square with "B" anywhere.**
-- Limit of this check: it was the arena match view, not the lobby menu/hall view. Menus, portal and hall use the same factory function, so they get the same fallback.
-
-### Remaining issues / not verified
-- **Published experience was not tested or changed from here.** Publishing is owner-only (`DECISIONS.md` O-18). The owner must republish the place (Studio → File → Publish to Roblox) for the fix to reach players.
-- **Mobile/touch** was not tested; the fix uses only standard GUI `Frame`s, which work on all clients.
-- **Lobby/menu view with the fallback was not screenshotted**; only the arena match view was seen (cats, HUD faces, buttons).
-- Do **not** publish menu/3D-redesign work from this branch by accident: the fix is in `src/spritekit/SpriteFactory.luau` only.
-- Optional (no longer required): owner can enable **Allow Mesh / Image APIs** to use the EditableImage path in the published place. Without it, the pixel renderer is used and looks the same.
-- **Published matches Reference 2:** NOT CONFIRMED YET. It depends on the owner republishing and checking the live game.
-
-## Part II (Master Prompt v2, 3D redesign) status — see `PROJECT_PROGRESS.md`
-
-Stages 0–8 are built (menu, 3D lobby + portal, matchmaking hall with 1v1–5v5 mode cards, 160×96 stadium, third-person camera, kick/pass HUD, animations, sprites). Studio Play Solo evidence is in `docs/media/stage3_9/` (PC) and `docs/media/stage2_art/` (art). Lune tests: 110 passed, 0 failed. Not verified: touch controls in a match, Local Server multi-client, real phone, live published place. Full detail, pending tasks and next steps: `PROJECT_PROGRESS.md`.
-
-**Last updated:** 2026-12-26 (Goal Celebration & Kickoff Reset implemented; 115/115 Lune tests; Studio Play Solo verified; see `PROGRESS_LOG.md`)
-**Current phase:** UPDATED-spec implementation done for §15 in code + unit tests + Studio Play Solo; multi-client, mobile match, performance and published checks remain.
-**Overall progress:** **≈90%** of planned work implemented; **≈78%** verified across all required targets (unit tests + Studio Play Solo PC only). Multi-client, touch match, perf profiling and live published checks are NOT verified — see `QA_CHECKLIST.md`.
-**Studio runtime verification:** **Play Solo only** — desktop keyboard mode, single client, 1280×697 window. Mobile/touch, multi-client and device checks were not performed.
-
-## Progress accounting (2026-12-23, Phase 6 scope — earlier status, Part I)
-
-Weighted by the plan's effort estimates (38 units total). A unit only counts when its acceptance check has actually been run; partial units are credited where the Play Solo acceptance check passed but the mobile/multi-client/device part did not.
-
-| Phase | Weight | Verified | Status | Notes |
-|---|---|---|---|---|
-| 0. Audit, plan, docs, setup | 3.0 | 3.0 | **DONE** | Git baseline `54f20d6`, Rojo 7.8.1 + Lune 0.11.2 in git-ignored `tools/bin/`, build/test scripts. |
-| 1. Map prototype | 5.0 | 4.5 | **DONE for PC; device framing unverified** | Full arena visible in Studio Play Solo. Camera fit for 16:9/21:9/4:3/9:16 is unit-tested only; no Studio device emulation. |
-| 2. Characters, ball, movement | 6.5 | 6.5 | **DONE (single-client PC)** | Cats, ball and sim verified by tests and seen in Studio; local cat moved under injected keyboard input. Multi-client attribution untested. |
-| 3. Core mechanics | 8.5 | 8.5 | **DONE (automated)** | Passing, catching, interception, stealing, OOB clamping/bounce, scoring, timer, phases, Draw/winner, rematch and bot-only full matches all pass in Lune. |
-| 4. HUD, UI, feedback, controls | 6.5 | 4.75 | **PARTIAL** | HUD, overlays, tips, pass button and event labels seen in Play Solo (one PC window size). Touch joystick/pass not runtime-verified; other viewports not observed. |
-| 5. Multiplayer, balancing, polish | 5.0 | 3.0 | **PARTIAL** | Join/replace/spectator/robustness implemented and code-audited; bot balancing verified in simulation; P5.4 multi-client Local Server check not performed. |
-| 6. Release preparation | 3.5 | 3.25 | **DONE for Play Solo scope** | 59/59 Lune checks, final Rojo build, Studio Play Solo run with no server/client errors, docs finalised. Publishing not performed (owner-only). |
-
-## Verification levels (see `PROJECT_PLAN.md` §7)
-
-`Impl` = implemented & code-reviewed · `Static` = compiles/builds · `Auto` = Lune test passed · `Studio` = observed in Roblox Studio Play Solo · `Device` = phone/tablet emulation or real device.
-
-| Feature | Impl | Static | Auto | Studio | Device |
+| # | Area | Weight | Impl | Verified | Evidence / what is missing |
 |---|---|---|---|---|---|
-| Arena: 80×45 pitch, 16×9 checker tiles, goals, fences, paths, trees, blossoms (1718 instances) | ✅ | ✅ | ✅ (config invariants) | ✅ | ❌ not run |
-| Blue/Red voxel pixel-art cats + ball (anchored parts, no avatars) | ✅ | ✅ | ✅ (theme grids) | ✅ | ❌ not run |
-| Fixed overhead camera fitted to aspect | ✅ | ✅ | ✅ (fit math for 4 aspects) | ✅ 16:9-ish window only | ❌ not run |
-| Movement: WASD/arrows, instant, diagonal-normalised, clamped | ✅ | ✅ | ✅ | ✅ via injected `D` (see TESTING T-007) | ❌ touch joystick not run |
-| Passing: aim/facing, lead, flight, catch, assist catch, interception, cooldown, failure | ✅ | ✅ | ✅ | ⚠️ HUD showed `RED PASS` and "CUT OUT THE PASS!" after injected input; not asserted in Studio | ❌ touch PASS button not run |
-| Steal on touch, grace window, steal-back lockout, attack-direction flip | ✅ | ✅ | ✅ | ✅ seen as `STEAL!` label and `RED BALL`/`BLUE BALL` changes | ❌ |
-| Scoring, conceder kickoff, alternate kickoff, 120 s clock, first-to-3, leader/Draw, auto-rematch | ✅ | ✅ | ✅ | ✅ `GO!`, `RED KICKOFF`, 0–2 in play, `BLUE WINS! 3–2`, `NEXT MATCH IN 1s`, `MATCH 7` after `MATCH 2` | ❌ |
-| Out-of-bounds: clamped cats/ball, soft bounce, no match end | ✅ | ✅ | ✅ | ⚠️ not individually observed in Studio | ❌ |
-| Bots fill teams, chase/support/defend/pass/dodge, human replaces lowest-slot bot | ✅ | ✅ | ✅ (3v3, 5v5, default clock) | ✅ bots visibly moving, passing, scoring, stealing | ❌ multi-human |
-| HUD: score pills, clock, possession chip, tips, markers, PASS button, PC hints, countdown, GO, result panel | ✅ | ✅ | ✅ (event handling compiled; logic in Studio only) | ✅ | ⚠️ touch layout untested; scale logic in code only |
-| Effects: built-in sounds, confetti, particles, trail, markers | ✅ | ✅ | ⚠️ no audio assertions | ✅ confetti/floating labels/chips seen; audio not audible in captured frames | ❌ |
-| Multi-human roster: balanced teams, max 5/team, spectator overflow, mid-match leave | ✅ | ✅ | ⚠️ slot/replace rules tested at sim level; roster service static-audited | ❌ single-client only | ❌ |
-| Publishing to Roblox | ❌ not performed (owner-only) | — | — | — | — |
+| 1 | Server rules: movement, pass/catch/intercept, steal, kick, scoring, timer, phases, 5 modes, matchmaking, bot backfill, roster/leave/replace | 14 | 14 | 13 | 115/115 Lune checks; no multi-client run |
+| 2 | Goal Celebration & Kickoff Reset logic (§15) | 10 | 10 | 9 | 5 test cases in `spec_goal_reset.luau`; Play Solo visual sequence (earlier session) |
+| 3 | Player-flow wiring: menu → lobby → hall → queue → match → result → lobby / replay | 8 | 7 | 4 | Play Solo PC flow seen; **no Replay offer**; result → lobby not re-captured in newest build |
+| 4 | Cat/ball pixel sprites, animations, effects vs References 1 & 4 | 10 | 7 | 5 | Front/back idle/run/kick/pass/celebrate frames exist; face/eye palette differences; logo/effects partial |
+| 5 | 3D environment fidelity: lobby plaza, neon hall, stadium vs References 3 & 5 | 14 | 10 | 5 | All three worlds built and seen in Studio; look is materially different from the references (see §4) |
+| 6 | UI/HUD/overlay fidelity: main menu, mode cards, scoreboard/timer, action buttons, goal overlay, result, mobile layouts | 16 | 11 | 4 | All screens exist; major visual gaps vs References 4/5/§15; touch layouts runtime-unverified |
+| 7 | PC controls & camera | 5 | 5 | 4 | Keyboard movement seen in Play Solo; right-drag camera not individually asserted |
+| 8 | Mobile/touch & responsive (joystick, PASS/KICK, safe area, portrait, tablet) | 8 | 6 | 1 | Code compiled; one phone-landscape lobby screenshot only; no touch interaction exercised |
+| 9 | Performance & reliability | 6 | 4 | 1 | Code review only (60 Hz sim / 20 Hz snapshots, pooled GUI effects); no Studio profile |
+| 10 | Publishing & live verification | 5 | 1 | 0 | Owner-only; fallback fix not yet republished/confirmed live |
+| 11 | Docs, backups, handover, automated checks | 4 | 4 | 4 | This session: 115/115 tests, Rojo build, tag + backup copies, docs refreshed |
+| **Total** | | **100** | **79** | **50** | |
 
-## Completed (verified)
+## 2. What was done and verified in this session (2026-12-26, evening)
 
-- **Tooling:** Rojo 7.8.1 and Lune 0.11.2 binaries present in `tools/bin/`; `scripts/bootstrap-tools.ps1`, `scripts/build.ps1`, `scripts/test.ps1`; git baseline commit `54f20d6` plus the delivery commit on `main`.
-- **Automated checks:** `powershell -ExecutionPolicy Bypass -File scripts/test.ps1` → **59 passed, 0 failed** (14 Luau syntax compiles; config invariants; MatchSim movement/clamping/passing/catching/interception/stealing/loose balls/scoring/clock/phases/snapshots/roster; BotBrain unit checks; full bot-only 3v3, 5v5 and default-clock matches). Details in `TESTING.md`.
-- **Build:** `powershell -ExecutionPolicy Bypass -File scripts/build.ps1` → `build/BALL_HUNT.rbxlx`, **161,750 bytes**, SHA-256 `9A80DF5ED80664869307AA82E3AE50BEA9A3D8D8992CA56C9FB909A55AF635B1`.
-- **Studio Play Solo (built place, 2026-12-23):**
-  - Studio log lines: `[BallHunt] server ready (v0.1.0) - 1718 arena instances` and `[BallHunt] client ready (touchMode=false)`; no `FLog::CreatorError` entries for the session.
-  - Screenshots in `docs/media/`: `studio_countdown.png` (countdown "1", `RED KICKOFF`, match 2), `studio_go_kickoff.png` (`GO!`, 2:00, `RED BALL`), `studio_pass_in_flight.png` (1:57, `YOU` cat displaced to the right flank after injected `D` hold + Space tap, `RED PASS` chip, "CUT OUT THE PASS!" tip), `studio_inplay_match.png` (0–2 in play, `BLUE BALL`, `STEAL!` label, "SUPPORT THE CARRIER" tip), `studio_match_over.png` (`BLUE WINS!`, `BLUE 3 – 2 RED`, result panel, `NEXT MATCH IN 1s`, match 7).
-  - Two real Studio runtime bugs were found and fixed during the session (see `TESTING.md` B-06/B-07).
-- **Documentation:** all seven mandatory files updated to match the verified state; provisional decisions listed for owner approval.
+- **Read the entire UPDATED PDF** (16 pages): extracted all text and viewed all 7 embedded images — page 1 / page 14 BALL HUNT logo, page 9 Ref 1 asset sheet, page 10 Ref 2 concept, page 11 Ref 3 overview, page 12 Ref 4 sprite set/HUD, page 13 Ref 5 Roblox journey, page 16 §15 Goal Celebration preview.
+- **Re-inspected the repository**: branch `3d-redesign`, working tree clean, HEAD `bacaaf6` (matches `origin/3d-redesign`). 27 `.luau` source files (26 in `src/` + viewer), 10 spec files + helpers + runner in `tests/`.
+- **Automated checks re-run:** `./tools/bin/lune.exe run tests/run` → **115 passed, 0 failed**.
+- **Place build re-run:** `./tools/bin/rojo.exe build default.project.json -o <temp>` → **OK, 463,265 bytes**, SHA-256 `280D13DE2FBB8A3EF3D5F41897EE2CBF6DF3B28CBC76C0923725C5A5A0148D94`.
+- **Build drift found:** the working `build/BALL_HUNT.rbxlx` on disk is **543,270 bytes**, SHA-256 `E086DBD5…F9FC90` (a Studio-saved copy; contains the same 27 scripts including `startKickoffReset`). Docs previously quoted 463,188 / 463,265 only. Both versions are now backed up; the 463,265 source build is reproducible at any time.
+- **Backup created:**
+  - git tag `backup-pre-reference-upgrade-20261226` on `bacaaf6` (covers all source/docs);
+  - `backups/BALL_HUNT_studio_saved_20261226_pre_reference_upgrade.rbxlx` (543,270 bytes, the on-disk Studio-saved place);
+  - `backups/BALL_HUNT_source_build_463265_20261226_pre_reference_upgrade.rbxlx` (463,265 bytes, built from HEAD);
+  - existing `backups/BALL_HUNT_pre_goal_reset_v0.2.0.rbxlx` (531,318 bytes) and tag `backup-pre-goal-reset` remain.
+- **Viewed all Studio evidence screenshots** in `docs/media/stage3_9/` and `stage2_art/` and compared them to the six references. Result: the flow works, but most screens are not yet visually faithful (§4).
+- **Not re-run this session:** Roblox Studio Play Solo, Local Server, Device emulation, profiling, publishing. Studio evidence below is from earlier sessions and is dated as such.
 
-## Not verified / known limitations
+## 3. Audit — what works (verified or clearly evidenced)
 
-- **Mobile touch controls** (virtual joystick and PASS button) are implemented and compiled but never exercised at runtime or in device emulation.
-- **Other viewport sizes** (21:9, 4:3, phone landscape, portrait) are covered by the camera-fit unit test only; HUD layout was observed only at a single PC window size (~1280×697 client area inside Studio).
-- **Multi-client Local Server** (2+ players, team balancing, bot replacement at runtime, spectator overflow) has not been run; roster code was checked statically and its simulation-level building blocks are unit-tested.
-- **Audio** uses built-in Studio `rbxasset://sounds/...` paths; no error appeared in Studio, but sound output itself was not verified.
-- **Publishing** to Roblox was not performed (requires owner account/approval).
-- **Bot difficulty/pacing** is provisional: in bot-only simulations goals arrive fast (3v3 ends by score limit around 33 s of sim time, 5v5 around 44 s), and in the observed Play Solo runs the bot teams scored freely against the idle/injected-input test cat. A human carrier (18.7 studs/s) is faster than a jockeying bot chaser (0.85 × 19.0 = 16.15) but slower than a bot sprinting in its own half (0.99 × 19.0 = 18.81). This needs human playtesting before being called balanced.
+- **Rules & modes (unit-tested):** movement, pass/catch/intercept, steal with grace and steal-back lockout, directional kick, out-of-bounds clamp/bounce, scoring, 120 s clock, first-to-3 / leader / Draw, Countdown → Playing → GoalCelebration → KickoffReset → Playing and MatchOver → newMatch; 1v1–5v5; matchmaking queues with 8 s bot backfill; bot AI; roster replace/removal; team balance rules.
+- **Goal Celebration & Kickoff Reset logic:** 1.2 s `GoalCelebration`, 3.0 s `KickoffReset`, ball moved to centre `(0,0)` with zero velocity, possession cleared, 7-stud protected radius with per-tick server clamp (cat inside radius + 0.4 is pushed out), pass/kick/steal/score rejected because the phase is not `Playing`, both teams placed on `Config.FormationReset` (outside circle, spaced ≥ 2 studs), synced `3s` countdown derived from snapshot, conceding team restarts, match-ending goal skips the reset, roster changes during reset do not freeze/duplicate the ball. Snapshot carries `goalReset`; client shows the overlay from snapshot only.
+- **Flow (Play Solo PC, earlier sessions):** Main menu → Play → lobby plaza → glowing PLAY portal → Matchmaking Hall → select 1v1 queue → 8 s bot fill → match start → goal → result overlay → return; mobile-landscape lobby screenshot (iPhone 17 Pro emulation) exists; settings/profile panels exist; queue leave, hall back, leave match remotes exist.
+- **Sprite pipeline:** pixel cats/ball/icons generated by `tools/art/gen_sprites.py` into `SpriteData.luau`; live path uses `AssetService:CreateEditableImage` + pooled GUI `Frame` pixel fallback in `SpriteFactory.luau`; forced-fallback Studio check passed 2026-12-25 (fix for the published "blue square with B").
+- **Foundation:** Rojo 7.8.1 build reproducible; Lune 0.11.2 test suite green; no Datastores/uploaded assets; avatars disabled; server-authoritative remotes with phase guards.
 
-## Blocked / owner actions
+## 4. Audit — gap report vs the six references (Done / Partial / Missing / Broken)
 
-- **Owner sign-off** on provisional rules (O-01…O-16 in `DECISIONS.md`); each is a one-line change in `src/shared/Config.luau` except team assignment (`MatchService`).
-- **Owner publishing** through Roblox Studio / Creator Dashboard (checklist in `HANDOFF.md` §10).
+| Screen / asset | Reference | Current state (from evidence screenshots) | Status |
+|---|---|---|---|
+| Main menu | Ref 5 (top-left), Ref 6 logo | Dim dusk 3D plaza under a dark wash; logo is plain white "BALL" + yellow "HUNT" text with a ball sprite (no blue/yellow pixel lettering, no blue/red paw marks); Play button blue, not green; cats smaller and low-left; no bright sky/cherry-blossom backdrop | **PARTIAL — rebuild** |
+| Waiting lobby | Ref 5 (top-right) | Narrow cyan/pink path from pad to a plain blue box portal with two lamp posts; sparse; floating 3D signs ("VICTORY PLAZA", "TEAM UP • SCORE!"); no cherry-blossom trees, paw banners, stadium backdrop, stairs, or "Waiting for players… n/10" pill | **PARTIAL — rebuild** |
+| Mode select / hall | Ref 5 (bottom-left) | Dark neon hall; 3D wall signage overlaps the overlay ("BACK", "CHOOSE A MODE…", hall title); 5 cards crammed at the bottom; no red Back button; card art/typography not like the reference's navy trophy header + tall bordered cards | **PARTIAL — rebuild** |
+| Arena / stadium | Ref 3, Ref 5 (bottom-right), §15 | 160×96 green checker pitch, goals with nets, stands, a few corner trees exist; scene reads as a dark enclosed bowl with a washed-out mint pitch; no bright blue sky, no cherry-blossom border/trees near the pitch, no wooden fence perimeter, camera higher/further than reference | **PARTIAL — rework** |
+| Blue/Red cats, ball, animations | Ref 1, Ref 4 | Pixel-art cats with scarf/white muzzle/outline, front/back rows, Idle/Run/Kick/Pass/Celebrate, 3 ball frames, 17 icons. Differences: narrower eyes, red palette less orange, fewer open-mouth expressions; not every frame evidenced in Studio | **PARTIAL — refine** |
+| Effects | Ref 1, Ref 4, §15 | Floating labels, confetti (≤52 GUI frames), built-in sounds; no blue/red swirl motion trails, star bursts, dust puffs; audio not audibly verified | **PARTIAL** |
+| In-match scoreboard / timer | Ref 5, §15 | Dark rounded pill: cat faces, score "0"/"1", ball icon, "1v1" and "1:50" inside one pill. Reference: blue-left/red-right split with "Blue"/"Red" labels and cat faces, centred score, separate centred timer pill | **PARTIAL — rebuild HUD** |
+| PASS / KICK / joystick | Ref 5, §15 | Huge glossy red/blue circles with plain "KICK E"/"PASS SPACE" text; no paw/ball icon buttons; third Up button not built (deferred); joystick code exists but not observed working | **PARTIAL — rebuild** |
+| Goal celebration & kickoff reset (§15) | Page 16 preview | Logic and server sync work. Visuals: "GOAL!" is team-tinted text in a dark pill (reference: huge yellow/orange GOAL! with blue burst), no top-right "Goal! Team Scored!" toast, countdown chip/caption overlap the local cat at 1v1 camera distance, the shield reads as a flat cyan quad + ring rather than a glowing circular dome | **PARTIAL — visual rebuild** |
+| Result screen | Ref 4/5 UI style, spec §4 step 6 | Navy panel, winner title, scores, reason, "Returning to lobby in N…" auto-return, "BACK TO LOBBY" button. **No Replay / Play Again button** as the brief requires. Not re-captured in newest build | **PARTIAL** |
+| Mobile layouts / portrait / tablet | Ref 5, §4–5 | Touch mode, joystick, PASS/KICK, safe-area logic and portrait branches exist in code; only one phone-landscape lobby screenshot (no joystick visible, no interaction). Phone landscape match, phone portrait, tablet: never run | **PARTIAL / UNVERIFIED** |
 
-## Next tasks
+## 5. Missing or weak items vs the brief
 
-1. Open the place, use **Test → Device** to verify phone landscape/portrait framing, joystick and PASS button, and tune safe areas if needed (P1.5/P4.2/P4.5/P6.2).
-2. Run **Test → Local Server** with 2–3 players to verify even team splits, bot replacement, spectator overflow, and human passing/stealing against bots (P5.4).
-3. Playtest with real humans to judge bot pace and the provisional rule values (O-01, O-02, O-11, O-14, O-15).
-4. Owner publishes the place once rules are approved (`HANDOFF.md` §10).
+- **Replay / Play Again** on the end screen is missing (only Back to Lobby + 6 s auto-return).
+- **Loading feedback**: client waits for remotes/state with only a boot error label; no loading indicator if the server is slow.
+- **Visual fidelity** of menu, lobby, hall, stadium, HUD, goal overlay, result — the main remaining work (see §4).
+- **Mobile runtime proof**: joystick, PASS/KICK, camera drag, safe areas, portrait.
+- **Multi-client proof**: no Local Server run of M1–M7 and no real multi-human match.
+- **Performance profiling** not run; audio audibility not verified.
+- **Published build** not verified after the sprite fallback fix (owner republish needed).
+- **Deferred by earlier decisions** (documented in `DECISIONS.md`, allowed by the brief if hidden/honest): Shop button hidden, third Up touch button not built, session-only stats/settings (no DataStores), one match room at a time ("Stadium busy" for other queues).
+
+## 6. Bugs / known issues
+
+See `KNOWN_ISSUES.md`. Summary: K-01 live place not verified; K-02 multi-client not run; K-03 mobile match not run; K-04 hall subtitle/portrait layout; K-05 one room only (accepted); K-06 bot pacing unplaytested by humans; K-09 audio unverified; K-10 result→lobby not re-captured; K-11 performance not profiled; K-13…K-19 visual-fidelity gaps and missing Replay.
+
+## 7. Blockers
+
+- **Publishing / live verification (Phase 10):** owner-only Roblox account (`DECISIONS.md` O-18). Cannot be done from the repo alone.
+- **Runtime verification (Phases 5–9):** needs Roblox Studio Local Server + Device emulation runs; not yet performed for the new visual work.
+
+## 8. Exact next steps (in order)
+
+1. **Phase 3 — previews & approval:** produce a Studio-rendered preview (or mockup where a screen does not exist yet) for the **main menu first**, write it to `docs/previews/`, explain which reference it follows, ask the owner, apply the 10-minute rule, record in `PROGRESS_LOG.md`.
+2. Then preview → implement in this order: **lobby → hall/mode select → stadium/arena → sprites & logo → HUD & action buttons → goal celebration overlay + shield → result screen (with Replay)**. Each preview logged before implementation.
+3. After visual work: Local Server multi-client checks (M1–M7), phone landscape/portrait device checks (D1–D5), profiling (P1), then owner publishes private test build (U1–U3).
+
+## 9. History (condensed; full detail in git history / `PROJECT_PROGRESS.md`, `WORK_LOG.md`, `TESTING.md`)
+
+- **2026-12-23:** Part I top-down delivery (59/59 checks, Play Solo evidence in `docs/media/`).
+- **2026-12-24–26:** 3D redesign (Stages 1–9): 160×96 stadium, third-person camera, lobby/hall, EditableImage sprites + GUI pixel fallback (fixes published "B" square, verified with forced fallback 2026-12-25), hall header fix, touch input, 1v1–5v5 matchmaking.
+- **2026-12-26 afternoon:** Goal Celebration & Kickoff Reset (§15) implemented, 115/115 Lune checks, Studio Play Solo goal sequence captured in `docs/media/stage3_9/stage10_*.png` (commit `6912356`, docs commit `bacaaf6`).
+- **2026-12-26 evening (this session):** full PDF re-read, independent verification of tests/build, visual gap audit, new backup tag/files, all mandatory docs rewritten to the verified state above. No game code changed in this session.

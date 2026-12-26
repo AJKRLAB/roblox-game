@@ -1,9 +1,52 @@
 # BALL HUNT — Progress Log
 
 > Chronological record for the UPDATED specification work (2026-12-26 onward). Older history: `WORK_LOG.md`, `PROJECT_PROGRESS.md`.
-> Rule: record only what was actually done and observed.
+> Rule: record only what was actually done and observed. Newest session first.
 
-## 2026-12-26 — Session: UPDATED PDF (§15 Goal Celebration & Kickoff Reset)
+## 2026-12-26 (evening) — Session 2: Re-audit vs UPDATED PDF, backup, plan refresh
+
+### Audit (what I actually did)
+- Read the entire `BALL_HUNT_Master_Development_Specification_UPDATED.pdf` (16 pages): extracted text for pages 1–16 and viewed every embedded image — page 1/14 logo (Ref 6), p.9 Ref 1 asset sheet, p.10 Ref 2 concept, p.11 Ref 3 overview, p.12 Ref 4 sprite set/HUD, p.13 Ref 5 Roblox journey, p.16 §15 Goal Celebration preview. (`pypdf` + image extraction; no PyMuPDF needed.)
+- Inspected repository: branch `3d-redesign`, clean tree, HEAD `bacaaf6` = `origin/3d-redesign`; 27 `.luau` source files (2,454-line `SpriteData.luau`, 1,258-line `MatchSim.luau`, 1,025-line `Hud.luau`, etc.); 10 specs + `helpers.luau` + `run.luau`; 14 existing docs; `docs/media/stage3_9/` (9 screenshots), `docs/media/stage2_art/` (9), `docs/media/` older evidence.
+- Viewed current evidence screenshots: `stage3_menu.png`, `stage4_lobby.png`, `stage5_hall_after_header_fix.png`, `stage7_match.png`, `stage9_iphone17pro_lobby.png`, `stage10_goal_celebration.png`, `stage10_goal_reset_preview.png`, `stage10_reset_resumed.png`, `stage2_art/preview_blue_frames.png`, `stage2_art/studio_viewer_hero.png`.
+- Read code for review: `Config.luau` (full), `Theme.luau` (full), `init.server.luau` (full), `MenuGui.luau` lines 1–360, `Hud.luau` lines 500–619 and 780–984, `init.client.luau` lines 150–419, plus targeted greps of `MatchSim`, `MatchService`, `WorldRenderer`, `InputController`, `StadiumBuilder`, `LobbyBuilder`, `tests/run.luau`.
+
+### Checks run (results)
+- `./tools/bin/lune.exe run tests/run` → **115 passed, 0 failed** (Goal reset spec shows 5 test cases: full sequence, both teams/repeated goals, all 5 modes spacing, roster changes during reset, match-ending goal skips reset).
+- `./tools/bin/rojo.exe build default.project.json -o %TEMP%\opencode\audit_build.rbxlx` → OK, **463,265 bytes**, SHA-256 `280D13DE2FBB8A3EF3D5F41897EE2CBF6DF3B28CBC76C0923725C5A5A0148D94` (matches `backups/BALL_HUNT_source_build_463265_20261226_pre_reference_upgrade.rbxlx`).
+- Found: working `build/BALL_HUNT.rbxlx` is **543,270 bytes**, SHA-256 `E086DBD567390113BF74EE5C34FB4696BE9CFB656597250B68303740E1D9FC90`, 27 scripts including `startKickoffReset` — a Studio-saved copy, not the 463,188/463,265 bytes quoted in earlier docs. No Roblox Studio process was running.
+- **NOT run this session:** Studio Play Solo / Local Server / Device / profiler / publish. Studio evidence is from earlier sessions and cited as such.
+
+### Audit findings (gap report)
+- **Working / tested:** server rules and all 5 modes, matchmaking + bot backfill, Goal Celebration & Kickoff Reset logic (phases, centre ball, 7-stud protect radius, reset formation, synced snapshot countdown, conceding-team restart, roster safety), full flow wiring, sprite pipeline + published-safe pixel fallback, menu/settings/profile panels, mode cards, HUD, queue/result overlays, PC + touch input code.
+- **Visual gaps vs references (main remaining work):** main menu (dim dusk scene, plain text logo, blue Play, small cats — Ref 5/6 want bright scene, blue/yellow pixel logo + paws, green Play, big cats); lobby (sparse cyan/pink path + plain blue box portal — Ref 5 wants open pastel plaza, cherry blossoms, paw banners, glowing arched portal, waiting count); hall (3D neon signage overlaps overlay header/cards, cards crammed at bottom, no red Back — Ref 5 bottom-left); stadium (dark enclosed bowl, washed-out mint pitch, no sky/cherry-blossom border/fence — Ref 3/5); HUD (dark single pill vs blue/red split scoreboard + separate timer pill; huge glossy KICK/PASS circles vs icon+label buttons; joystick styled?); GOAL overlay (team-tinted "GOAL!" in dark pill, no top-right toast, flat cyan quad shield, countdown/caption overlap cat — vs page 16 preview); result (no Replay button; not re-captured in newest build); cats/ball close but faces/eyes/red palette differ, extra expressions/effects (swirl trails, star bursts) missing; logo not matching Ref 6.
+- **Functional/verification gaps:** no Replay/Play Again; loading feedback minimal; multi-client M1–M7 NOT RUN; touch match/portrait/tablet D2–D5 NOT RUN (only a phone-landscape lobby screenshot, touch not exercised); performance P1 NOT RUN; audio audibility not verified; published place not verified (owner publish needed).
+- **Docs corrected:** earlier "≈90% implemented / ≈78% verified" replaced by weighted accounting **≈79% implemented / ≈50% verified** in `PROJECT_STATUS.md` §1. Earlier statements of "reference-locked" visuals are superseded by the gap table above.
+
+### Backup (new)
+- git annotated tag `backup-pre-reference-upgrade-20261226` on `bacaaf6`.
+- `backups/BALL_HUNT_studio_saved_20261226_pre_reference_upgrade.rbxlx` (543,270 bytes, SHA-256 `E086DBD5…F9FC90`).
+- `backups/BALL_HUNT_source_build_463265_20261226_pre_reference_upgrade.rbxlx` (463,265 bytes, SHA-256 `280D13DE…0148D94`).
+- Kept: `backups/BALL_HUNT_pre_goal_reset_v0.2.0.rbxlx` (531,318 bytes), tag `backup-pre-goal-reset`.
+- Files changed this session: documentation only (see below). **No game source or tests changed.**
+
+### Documentation updated (this session)
+- Rewrote to the verified current state: `PROJECT_STATUS.md`, `IMPLEMENTATION_PLAN.md` (Phases 0–11 with tasks, priorities, dependencies, acceptance criteria, audit gap report), `MASTER_PLAN.md` (six references + §15 mapping, per-screen visual blueprint, approval protocol), `PROGRESS_LOG.md` (this entry), `QA_CHECKLIST.md`, `TECHNICAL_DOCUMENTATION.md`, `AI_HANDOVER.md`, `KNOWN_ISSUES.md`, `README.md` (previous README still described the Part-I top-down build).
+- Historical docs left intact: `PROJECT_PLAN.md`, `PROJECT_PROGRESS.md`, `WORK_LOG.md`, `TESTING.md`, `DECISIONS.md`, `HANDOFF.md`, `ARCHITECTURE_AND_CONTROLS.md`, `VISUAL_REDESIGN_PLAN.md`.
+
+### Design preview / approval record (10-minute rule)
+- This session's document presents the audit + plan and requests approval to start the Phase 3 preview series with **P1 main menu**. No visual design was changed in this session.
+- To be recorded for each preview from the next session on: preview path, references, date/time sent, owner response or timeout, decision, status.
+
+### Blockers
+- None technical for Phase 3 previews. Phase 10 (publish/live verification) remains owner-only (O-18).
+
+### Next task
+- Produce the **P1 main-menu preview** against Ref 5 top-left + Ref 6, save it under `docs/previews/`, log the approval request in this file, and implement it only under the reference-locked approval rule. Then P2 lobby, P3 hall, P4 arena + HUD, P6 goal overlay, P7 result (with Replay), P5 mobile controls, P8 sprites/effects. After the visuals: Local Server multi-client M1–M7, Device D1–D5, profiling P1, owner publish U1–U3.
+
+---
+
+## 2026-12-26 — Session 1: UPDATED PDF (§15 Goal Celebration & Kickoff Reset)
 
 ### Audit
 - Read `BALL_HUNT_Master_Development_Specification_UPDATED.pdf` (16 pages) and viewed reference pages 13 (player journey) and 16 (goal celebration preview).

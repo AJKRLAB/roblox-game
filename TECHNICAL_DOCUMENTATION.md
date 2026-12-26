@@ -1,104 +1,139 @@
 # BALL HUNT — Technical Documentation
 
-> Deeper detail: `ARCHITECTURE_AND_CONTROLS.md`, `PROJECT_PLAN.md` Part II, `DECISIONS.md`. This file describes the current build (v0.2.0, goal reset included).
+> Deeper detail: `ARCHITECTURE_AND_CONTROLS.md`, `DECISIONS.md`, `PROJECT_PLAN.md` Part II, `TESTING.md`. This file describes the verified state as of the 2026-12-26 evening audit (v0.2.0, goal reset included).
+> Another AI agent: read `AI_HANDOVER.md`, `PROJECT_STATUS.md`, `IMPLEMENTATION_PLAN.md` first.
 
 ## 1. Build and tooling
 
-- Luau on Roblox; source synced to a place with **Rojo 7.8.1** (`default.project.json`), tested with **Lune 0.11.2**.
-- `./tools/bin/rojo.exe build default.project.json -o build/BALL_HUNT.rbxlx`
-- `./tools/bin/lune.exe run tests/run` → compiles every `src/**/*.luau` and `viewer/src` file, then runs all logic specs.
-- Roblox Studio 0.751.0.7511605 (`version-f5b76192db064e09`).
-- No external services, no uploaded assets, no DataStores.
+- Luau on Roblox, source synced with **Rojo 7.8.1** (`default.project.json`), logic tested with **Lune 0.11.2** (pure-Luau modules only, no Roblox APIs).
+- Build: `./tools/bin/rojo.exe build default.project.json -o build/BALL_HUNT.rbxlx` (or `scripts/build.ps1`). From clean HEAD it produces **463,265 bytes**, SHA-256 `280D13DE2FBB8A3EF3D5F41897EE2CBF6DF3B28CBC76C0923725C5A5A0148D94`.
+- Tests: `./tools/bin/lune.exe run tests/run` (or `scripts/test.ps1`) → compiles every `src/**/*.luau` and `viewer/src` file, then runs 10 spec files → **115 passed, 0 failed** on 2026-12-26 evening.
+- Working `build/BALL_HUNT.rbxlx` on 2026-12-26 evening was a Studio-saved copy: **543,270 bytes**, SHA-256 `E086DBD5…F9FC90`, 27 scripts including `startKickoffReset`; backed up to `backups/BALL_HUNT_studio_saved_20261226_pre_reference_upgrade.rbxlx`. Rebuild from source before testing code changes; keep Studio-saved copies in `backups/`.
+- Roblox Studio used for earlier evidence: 0.751.0.7511605 (`version-f5b76192db064e09`). No external services, no uploaded assets, no DataStores.
 
-## 2. Folder map
+## 2. Folder map (27 source modules + tests)
 
-| Path | Role |
-| --- | --- |
-| `src/shared/Config.luau` | Pure tunables + `validate()`: arena, camera, movement, ball, match, goal reset, bots, lobby, hall, matchmaking, reset formation, runtime rates |
-| `src/shared/MatchSim.luau` | Pure authoritative 2D (X/Z) simulation: entities, ball, passing, kicking, stealing, scoring, clock, phases, snapshots, events |
-| `src/shared/BotBrain.luau` | Pure bot AI: chase, support, dodge, pass |
-| `src/shared/CameraMath.luau` | Pure third-person orbit/follow math |
-| `src/shared/LobbyLogic.luau` | Pure lobby/hall movement clamp + portal test |
-| `src/shared/Matchmaking.luau` | Pure per-mode queues, bot backfill, ready matching |
-| `src/shared/SpriteData.luau`, `SpriteAnimator.luau` | Generated pixel frames and animation selection |
-| `src/shared/Theme.luau` | Palette, fonts, team colours |
-| `src/spritekit/SpriteFactory.luau` | Pixel images: EditableImage path, pooled GUI `Frame` pixel fallback, card last resort |
-| `src/spritekit/SpriteEntity.luau` | Billboard cat / ball sprite entity (part + ImageLabel + shadow) |
-| `src/server/init.server.luau` | Boot: builds lobby/hall/stadium, starts `MatchService` |
-| `src/server/MatchService.luau` | Server authority: player records, phases menu/lobby/hall/queue/match/result, remotes, 60 Hz sim step via Heartbeat, 20 Hz snapshot sync, event broadcast |
-| `src/server/LobbyBuilder.luau`, `StadiumBuilder.luau`, `BuildUtil.luau` | 3D world builders (lobby + hall; stadium; shared helpers) |
-| `src/client/init.client.luau` | Client wiring: remotes, phases, main loop, input → server |
-| `src/client/MenuGui.luau` | Main menu, Settings, Profile |
-| `src/client/ModeSelectGui.luau` | Matchmaking Hall overlay, 5 mode cards, Back |
-| `src/client/WorldRenderer.luau` | Lobby/hall/match sprites, ball, goal shield |
-| `src/client/Hud.luau` | Scoreboard, timer, KICK/PASS, joystick, queue card, goal overlay, result overlay |
-| `src/client/CameraController.luau` | Third-person camera adapter |
-| `src/client/InputController.luau` | Keyboard/mouse + touch joystick/buttons |
-| `src/client/Effects.luau` | Built-in sounds, confetti, flash, floating labels, trail |
-| `src/server/ArenaBuilder.luau`, `CatFactory.luau`, `BallFactory.luau` | Part I modules, still in tree, **not booted** |
+| Path | ≈Lines | Role |
+|---|---|---|
+| `src/shared/Config.luau` | 313 | Pure tunables + `validate()`: arena (160×96, tile 8, origin z=1600), camera, movement, ball, match, goal reset, bots, lobby, hall, matchmaking, `Formation`, `FormationReset`, runtime rates |
+| `src/shared/MatchSim.luau` | 1258 | Pure authoritative X/Z simulation: entities, ball, pass/catch/intercept, kick, steal, scoring, clock, phases, snapshots, events |
+| `src/shared/BotBrain.luau` | 401 | Pure bot AI: chase, support, dodge, pass |
+| `src/shared/CameraMath.luau` | 75 | Pure third-person orbit/follow math |
+| `src/shared/LobbyLogic.luau` | 55 | Pure lobby/hall movement clamp + portal test |
+| `src/shared/Matchmaking.luau` | 247 | Pure per-mode queues, bot backfill, ready matching |
+| `src/shared/SpriteData.luau` | 2454 | Generated pixel frames (cats, ball, icons, logo pieces) — generated by `tools/art/gen_sprites.py` |
+| `src/shared/SpriteAnimator.luau` | 100 | Animation frame selection |
+| `src/shared/Theme.luau` | 110 | Palette, team colors, fonts (unused legacy `CatRows` palette remains) |
+| `src/spritekit/SpriteFactory.luau` | 433 | Pixel image labels: EditableImage path (`CreateEditableImage` + `WritePixelsBuffer`), pooled GUI `Frame` pixel fallback when the API is blocked (published places), card last resort |
+| `src/spritekit/SpriteEntity.luau` | 279 | Billboard cat/ball sprite entity (part + ImageLabel + shadow) |
+| `src/server/init.server.luau` | 26 | Disables avatar spawning, sets daytime lighting, boots `MatchService` |
+| `src/server/MatchService.luau` | 639 | Server authority: player records, phases `menu/lobby/hall/queue/match/result`, remotes, 60 Hz Heartbeat sim step, 20 Hz snapshot sync, event broadcast, bot replacement, lobby/hall state sync |
+| `src/server/LobbyBuilder.luau` | 331 | 3D lobby plaza + neon Matchmaking Hall geometry |
+| `src/server/StadiumBuilder.luau` | 467 | 3D stadium geometry: checker pitch, goals + nets, boards, stands + crowd, trees/fences etc. |
+| `src/server/BuildUtil.luau` | 133 | Shared world-building helpers |
+| `src/client/init.client.luau` | 506 | Client wiring: remotes, phase transitions, main loop, input → server |
+| `src/client/MenuGui.luau` | 636 | Main menu, Settings, Profile (responsive + safe-area relayout) |
+| `src/client/ModeSelectGui.luau` | 502 | Matchmaking Hall overlay, 5 mode cards (landscape row / portrait list), Back |
+| `src/client/WorldRenderer.luau` | 466 | Lobby/hall sprites, match sprites, ball, client-side goal shield |
+| `src/client/Hud.luau` | 1025 | Scoreboard, timer, KICK/PASS buttons, joystick, queue card, goal overlay, result overlay, toast |
+| `src/client/CameraController.luau` | 240 | Third-person camera adapter (menu/lobby/hall/match phases) |
+| `src/client/InputController.luau` | 236 | Keyboard/mouse (WASD/arrows, Space, E, RMB drag) + touch joystick / buttons / right-half camera drag |
+| `src/client/Effects.luau` | 318 | Built-in sounds, confetti, flash, floating labels, trail, countdown ticks |
+| `src/server/ArenaBuilder.luau`, `CatFactory.luau`, `BallFactory.luau` | 823/120/85 | Part-I modules still in tree, **not booted** (K-12; leave untouched unless owner approves) |
+| `viewer/src/...` | — | Standalone sprite viewer place (`viewer/default.project.json`), dev-only |
 
-## 3. RemoteEvents (ReplicatedStorage.BallHunt remotes)
+Tests (`tests/`): `run.luau`, `helpers.luau`, `spec_config`, `spec_simulation`, `spec_rules`, `spec_kick`, `spec_bots`, `spec_matchmaking`, `spec_goal_reset`, `spec_sprites`, `spec_animator`, `spec_world`. Goal-reset cases live in `tests/spec_goal_reset.luau` (5 `test(...)` blocks covering the full sequence, both teams + repeated goals, 1v1–5v5 spacing, roster changes during reset, match-ending goal).
+
+## 3. Where each visual screen lives (map for the reference-fidelity work)
+
+| Screen / element | Code location | Current structure (what needs changing in Phases 4–7) |
+|---|---|---|
+| Main menu | `src/client/MenuGui.luau` (`_build`/`relayout`, `makeButton`, `makeCat`, settings/profile panels) + `CameraController` menu framing + `LobbyBuilder` background | `logoBox` = TextLabels "BALL"/"HUNT" + ball icon; `catsBox` cats; `buttonsBox` three gradient-blue `makeButton`s; dark `wash` gradient overlay. Rebuild to P1 preview (pixel logo, green Play, bright backdrop, bigger cats). |
+| Lobby plaza | `src/server/LobbyBuilder.luau` `buildLobby`, config `Config.Lobby`, camera `Config.Camera.Lobby`, HUD zone hint in `Hud.luau` | Narrow path, plain portal, posts, signs. Rebuild geometry/props/lighting per Ref 5. |
+| Hall / mode select | `src/server/LobbyBuilder.luau` `buildHall` + `src/client/ModeSelectGui.luau` | 3D neon hall plus overlay header/cards/back. Remove overlap (3D signs behind overlay), restyle cards/header, add red Back. |
+| Stadium | `src/server/StadiumBuilder.luau`, `Config.Arena`, `Config.Camera.Match`, `Lighting` in `init.server.luau` | Checker tiles, goals/nets, boards, stands/crowd, props. Rework lighting/sky/stands/trees/fence/camera framing. Do not change `Config.Arena` gameplay dimensions without updating tests. |
+| Cats / ball / effects | `tools/art/gen_sprites.py` → `src/shared/SpriteData.luau`; `SpriteFactory.luau`, `SpriteEntity.luau`, `WorldRenderer.luau`, `Effects.luau` | Pixel grid data; billboard sizes via `Theme.CatFootprintStuds`; effects = confetti/float labels/sounds. Refine sprites, add swirl trails/star burst. |
+| In-match HUD | `src/client/Hud.luau` (`__init` UI creation, `relayout`, `refreshVisibility`, `setSnapshot`) | `scorePill`, cat face icons, score labels, `timerLabel`, `modeLabel`, `passButton`, `kickButton`, `joystick`, `hintBar`. Rebuild layout per P4. |
+| Goal overlay & shield | `Hud.luau` `goalGroup`/`updateGoalReset`; `WorldRenderer.luau` `_ensureShield`/`updateGoalShield`; `Effects.luau` `onSnapshot` ticks | Overlay = GOAL!/sub/countdown/caption; shield = ring + inner glow (square part) + ForceField wall. Rebuild to §15 preview (golden GOAL!, toast, circular dome/ring). |
+| Result overlay | `Hud.luau` `showResult`/`updateGoalReset`/result button; `MatchService:stepMatch` result timing; `init.client.luau` recording | Result panel + BACK TO LOBBY + 6 s auto-return. Add Replay (request/support in `MatchService`), restyle. |
+| Mobile controls | `Hud.luau` joystick/action buttons + `relayout`; `InputController.luau` touch paths; `init.client.luau` `setTouchModeFromInput` | Joystick dynamic anchor in lower-left, PASS/KICK buttons bottom-right, right-half drag for camera. Needs runtime verification on device emulation. |
+| Lighting/sky | `src/server/init.server.luau` (`Lighting.ClockTime/Brightness/Ambient/...`) | Tune for bright saturated reference look; check Studio screenshots. |
+
+## 4. RemoteEvents (ReplicatedStorage.BallHunt remotes)
 
 | Remote | Direction | Use | Server checks |
-| --- | --- | --- | --- |
-| `Move(dx, dz)` | client → server | movement input at 30 Hz | sanitised vector, player record only |
-| `Pass()` | client → server | request pass | only in match, entity exists, `MatchSim:requestPass` requires `phase == Playing` and carrier |
-| `Kick()` | client → server | request kick | same guards + cooldown (1.2 s) |
+|---|---|---|---|
+| `Move(dx, dz)` | client → server | movement input at ~30 Hz | sanitised vector, player record only, lobby/hall step or match sim input |
+| `Pass()` | client → server | request pass | in match + record; `MatchSim:requestPass` requires phase `Playing` and carrier (cooldown) |
+| `Kick()` | client → server | request kick | same + `KickCooldownSeconds` 1.2 s |
 | `Play()` | client → server | menu → lobby | only from menu |
 | `QueueJoin(mode)` | client → server | join 1v1–5v5 queue | only in hall; integer mode in `Matchmaking.Modes` |
-| `QueueLeave()`, `LeaveHall()`, `LeaveMatch()` | client → server | leave queue / back to plaza / leave match | phase checks |
-| `Ready()` | client → server | ask for current State | sends State only |
+| `QueueLeave()`, `LeaveHall()`, `LeaveMatch()` | client → server | leave queue / back to plaza / leave match | phase checks; leaving in match detaches or bot-replaces the cat as designed |
+| `Ready()` | client → server | request current State | sends State only |
+| *(missing)* replay/rematch request | — | Replay button (Phase 2.3 / 5.4) | to be added and validated (only from a finished match) |
 | `State(payload)` | server → client | phase, lobby/hall list, queues, team, mode | — |
 | `StateSync(payload)` | server → client | match snapshot + mode/team + result | 20 Hz |
 | `MatchEvent(event)` | server → client | sim events for FX | from `MatchSim:drainEvents` |
 | `Notice(text)` | server → client | toast text | — |
 
-No client message can award points, change scores, change phase or move the ball.
+No client message can award points, change scores, change phase, or move the ball. Matchmaking bot backfill after `Config.Matchmaking.BotFillDelaySeconds` (8 s); one match room at a time.
 
-## 4. Match state machine (server, `MatchSim`)
+## 5. Match state machine (server, `MatchSim`)
 
 ```
-Countdown (3 s)  ──►  Playing  ──►  GoalCelebration (1.2 s, score updated, play locked)
-                          ▲                │
-                          │                ▼
-                          │        KickoffReset (3.0 s, ball at centre, shield,
-                          │        cats frozen at FormationReset outside radius 7)
-                          │                │  countdown 0
-                          └────────────────┘  conceding team's lowest-slot cat gets ball, kickoff event
+Countdown (3 s) ──► Playing ──► GoalCelebration (1.2 s, score updated, play locked)
+                      ▲                 │
+                      │                 ▼
+                      │        KickoffReset (3.0 s, ball at centre (0,0), shield circle radius 7,
+                      │        cats frozen at FormationReset outside radius, server pushes intruders out)
+                      │                 │ countdown 0
+                      └─────────────────┘ conceding team's lowest-slot cat gets ball, kickoff event
 
 Playing / GoalCelebration ──(score limit or clock 0)──► MatchOver (6 s) ──► newMatch → Countdown
 ```
 
-- `awardGoal` is the only place a score changes. It emits one `goal` event, then either `finishMatch` (`MatchOver`) or enters `GoalCelebration`.
-- `GoalCelebration`: ball carrier/flight/kick cleared, velocities zero, inputs cleared; nothing moves; clock frozen.
-- `KickoffReset` entry (`startKickoffReset`): ball at (0,0), zero velocity, no carrier; teams on `Config.FormationReset` (slot 1 at ±8.5 on its own half; the other spots mirror the normal attacking formation); one `goal_reset` event.
-- `KickoffReset` tick (`updateKickoffReset`): inputs cleared and velocities zero every tick; any cat closer than `radius + 0.4` to the centre is pushed radially out; `requestPass`/`requestKick` fail because phase ≠ `Playing`; `updatePlaying` (scoring, stealing, pickups) does not run, so no goal can happen.
-- Exit: at zero the ball goes to the conceding team's lowest-slot cat (`giveBall(..., "kickoff")` with steal grace), phase becomes `Playing`, clock resumes from its frozen value, one `kickoff` event.
-- Roster changes: `replaceEntity` keeps slot/position, so the restart is taken by the new id; `addEntity` during reset lands on a normal formation spot, but the per-tick clamp keeps it outside the circle.
-- Snapshot fields used by the client: `phase`, `phaseRemaining`, `clock`, `scores`, `goalReset { celebrating, active, remaining, seconds, radius, scorer, kickoffTeam }`, `ball`, `entities`.
+- `awardGoal` is the only place a score changes; emits one `goal` event, then either `finishMatch` (`MatchOver`, skipping the reset) or enters `GoalCelebration`.
+- `GoalCelebration`: carrier/flight/kick cleared, velocities zero, inputs cleared; nothing moves; clock frozen.
+- `KickoffReset` entry (`startKickoffReset`): ball at `(0,0)`, zero velocity, no carrier; teams on mirrored `Config.FormationReset`; one `goal_reset` event; server timer.
+- `KickoffReset` tick (`updateKickoffReset`): inputs cleared and velocities zero every tick; any cat closer than `radius + 0.4` pushed radially out; pass/kick fail because phase ≠ `Playing`; `updatePlaying` does not run so no scoring/steal/pickup.
+- Exit: at zero, ball to conceding team's lowest-slot cat (`giveBall` with steal grace), phase `Playing`, clock resumes, one `kickoff` event.
+- Roster changes: `replaceEntity` keeps slot/position so the new id takes the restart; `addEntity` during reset lands on a normal formation spot and the per-tick clamp keeps it outside the circle.
+- Snapshot fields used by the client: `phase`, `phaseRemaining`, `clock`, `scores`, `goalReset { celebrating, active, remaining, seconds, radius, scorer, kickoffTeam }`, `ball`, `entities`, `lastScorer`, `matchNumber`.
 
-## 5. Client presentation of the goal reset
+## 6. Client presentation of the goal reset (current, to be redesigned)
 
-- `Hud:setSnapshot` → `updateGoalReset(snap, hasResult)`: shows the overlay during `GoalCelebration` and `KickoffReset`; `GOAL!` (team-tinted, rotated −3°, thick navy stroke), `<TEAM> SCORED!`, and only during `KickoffReset`: `3s/2s/1s` from `ceil(goalReset.remaining)` and "No one can reach the ball!". Hidden on result/other phases. No local timers.
-- `WorldRenderer:updateGoalShield(active, radius)`: 3 anchored parts (Neon ring, Neon inner glow, ForceField wall) at the stadium origin, diameter `2 × radius`, all `CanCollide/CanQuery/CanTouch = false`, `CastShadow = false`; transparency 1 when off; light pulse in `render` while on. Visual only — server enforces the boundary.
-- `Effects:onSnapshot`: plays a short built-in countdown tick when the displayed second changes during `KickoffReset`.
-- `init.client`: on `goal` plays celebrate animation on the scoring team, shake, confetti, goal flash, sounds; the banner is snapshot-driven.
+- `Hud:setSnapshot` → `updateGoalReset(snap, hasResult)`: shows overlay during `GoalCelebration` / `KickoffReset`; `GOAL!` currently tinted team color (`BLUE_LIGHT`/`RED_LIGHT`) on dark stroke; `<TEAM> SCORED!`; during `KickoffReset` countdown `ceil(goalReset.remaining)` + `s` and "No one can reach the ball!". No local timers. Hidden on result/other phases.
+- `WorldRenderer:updateGoalShield(active, radius)`: 3 anchored parts at stadium origin — Neon ring, neon inner glow part (appears as a flat quad in screenshots), ForceField wall; `CanCollide/CanQuery/CanTouch = false`, `CastShadow = false`, transparency 1 when off, pulse in `render`. Visual only — server enforces the boundary.
+- `Effects:onSnapshot`: short built-in tick when the displayed second changes during `KickoffReset`; `init.client` on `goal` plays celebrate animation, camera shake, confetti, sounds (banner is snapshot-driven).
 
-## 6. Configuration added for §15 (`Config.Match` / `Config.FormationReset`)
+## 7. Configuration added for §15 (`Config.Match` / `Config.FormationReset`)
 
 | Key | Value | Meaning |
-| --- | --- | --- |
+|---|---|---|
 | `GoalCelebrationSeconds` | 1.2 | length of `GoalCelebration` |
-| `KickoffResetSeconds` | 3.0 | length of the protected `KickoffReset` (spec: 3 s) |
-| `KickoffProtectRadius` | 7.0 studs | protected circle radius around the centre ball |
-| `FormationReset` | `{8.5,0}, {-5,-8}, {14,8}, {-14,10}, {9,-4}` | reset spots for a team attacking +X (mirrored for the other team); all ≥ 9.4 studs from centre |
+| `KickoffResetSeconds` | 3.0 | length of protected `KickoffReset` (spec: 3 s) |
+| `KickoffProtectRadius` | 7.0 studs | protected circle radius around centre ball |
+| `FormationReset` | `{8.5, 6}, {-5, -8}, {14, 8}, {-14, 10}, {9, -4}` | reset spots for a team attacking +X (mirrored for Red); all ≥ 9.4 studs from centre |
 
-## 7. Rendering and publishing notes
+`Config.validate()` checks positive reset timers, radius > 0, formation length ≥ MaxTeamSize, and every reset spot at least `KickoffProtectRadius + 1` from centre. `spec_config` covers these.
 
-- Sprites: `AssetService:CreateEditableImage` + `WritePixelsBuffer` when allowed; otherwise pooled GUI `Frame`s from merged pixel runs (`SpriteRenderMode` attribute per label); colour card only if grid data is missing. Test hook: `Workspace:SetAttribute("ForceSpriteFallback", true)`.
-- Avatars are disabled (`CharacterAutoLoads = false`); everything is anchored parts and billboards.
-- Sound files: built-in `rbxasset://sounds/*` only.
+## 8. Rendering and publishing notes
 
-## 8. Technical decisions
+- Sprites: `AssetService:CreateEditableImage` + `WritePixelsBuffer` when allowed; otherwise pooled GUI `Frame`s from merged pixel runs (`SpriteRenderMode` attribute per label = `"EditableImage"`, `"Pixels"` or `"Card"`). Test hook: `Workspace:SetAttribute("ForceSpriteFallback", true)` forces the fallback in Studio. Worst-case rectangle counts per sprite label measured earlier: cat 435, icons 149, ball 110–163.
+- Avatars are disabled (`CharacterAutoLoads = false`); all characters are anchored parts + billboards, server-driven.
+- Sound files: only built-in `rbxasset://sounds/*`; no uploads. Audibility not verified.
+- Lighting is set once in `init.server.luau`; no post-processing effects are installed (Sky/Atmosphere/Bloom absent) — visual rework may add lightweight built-in materials/fog/sky carefully.
 
-See `DECISIONS.md`: D-01…D-17 and the new D-18 (goal reset phases, 1.2 s celebration, 3.0 s reset, 7-stud circle, reset formation, conceding team restarts, server-owned timing via snapshot).
+## 9. Known technical debt / limitations (see `KNOWN_ISSUES.md`)
+
+- One match room at a time (queues wait with "Stadium busy").
+- No DataStore persistence (session stats/settings only).
+- Result screen has Back to Lobby + auto-return only; no Replay remote yet.
+- Loading feedback only a boot-error label; remotes wait silently.
+- Part-I modules (`ArenaBuilder`, `CatFactory`, `BallFactory`) remain in `src/server/` but are not booted; legacy `Theme.CatRows`/`CatPalettes` unused by the v2 sprite path.
+- Client `Hud.luau` is large (1,025 lines) and holds scoreboard, controls, goal overlay and result overlay in one module; refactor only if needed, preserving tests.
+- Performance profile (client memory/frame time/network) not yet recorded.
+
+## 10. Technical decisions
+
+See `DECISIONS.md`: D-01…D-18 (D-18 = goal reset phases, 1.2 s celebration, 3.0 s reset, 7-stud circle, reset formation, conceding team restarts, server-owned timing via snapshot). D-15 owner-approved pixel-art cats/ball (2026-12-24); D-16 GUI pixel fallback; D-17 hall header 70 px strip; O-18 publishing owner-only.
