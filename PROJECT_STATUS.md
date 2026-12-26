@@ -1,11 +1,65 @@
 # BALL HUNT — Project Status
 
-**Last updated:** 2026-12-23 (Phase 6 — release preparation delivered for owner review)
-**Current phase:** Phase 6 — code, automated checks, Rojo build and Studio Play Solo smoke test complete
+## Published sprite bug (2026-12-25)
+
+### Original problem
+- In the published experience the blue cat under the "YOU" label showed as a **blue square with the letter "B"**.
+- In local Roblox Studio (Play Solo) the same place showed the real blue pixel-art cat (Reference 2: blue cat under "YOU", PLAY portal, glowing circular spawn pad, trees/fences/road/lighting, bottom instruction UI).
+
+### Actual root cause
+- `src/spritekit/SpriteFactory.luau` draws sprites with `AssetService:CreateEditableImage` and `EditableImage:WritePixelsBuffer`.
+- Roblox blocks these APIs in published experiences unless the place owner is ID-verified and turns on **Experience Settings → Security → Allow Mesh / Image APIs**. Studio Play Solo does not apply this block, so the bug did not show locally.
+- When the API call failed, the old fallback drew a team-coloured card with a letter glyph. For the Blue team that glyph was `"B"`, which gave the blue square with "B". The same fallback also replaced the ball, icons, menu cats and faces.
+
+### Fix
+- `src/spritekit/SpriteFactory.luau` only (no new scripts, no new dependencies, no restricted APIs):
+  - Keep the EditableImage path when it works (Studio stays as before).
+  - Replace the fallback with a real pixel renderer: each sprite grid is merged into rectangles (horizontal runs merged vertically), then drawn as pooled `Frame`s inside the existing `ImageLabel`. It uses only normal GUI objects, so it works in published places, on PC and on mobile, with no image uploads.
+  - Rectangles are cached per sprite key; pixel frames are hidden when EditableImage succeeds.
+  - Attribute `SpriteRenderMode` is set to `"EditableImage"`, `"Pixels"` or `"Card"` for each label.
+  - The colour card with letter stays only as a last resort when grid data is missing.
+- Measured rectangle counts (worst case): cat 435, icons 149, ball 110–163 per frame.
+
+### Files
+- Modified: `src/spritekit/SpriteFactory.luau` (fallback renderer).
+- Unchanged consumers that use the same factory: `src/spritekit/SpriteEntity.luau`, `src/client/WorldRenderer.luau`, `src/client/MenuGui.luau`, `src/client/Hud.luau`, `src/client/ModeSelectGui.luau`.
+- Unchanged test hook: `Workspace:SetAttribute("ForceSpriteFallback", true)` — forces the non-EditableImage path in Studio to simulate the published condition.
+
+### Tests performed
+- Lune test runner (`./tools/bin/lune.exe run tests/run`): **110 passed, 0 failed**.
+- Rojo build (`./tools/bin/rojo.exe build default.project.json -o build/BALL_HUNT.rbxlx`): **OK**, 450548 bytes.
+- Studio Play Solo with `ForceSpriteFallback = true` (temp test place outside the repo, 2026-12-25 23:16Z): **sprite fallback works** — see "Forced-fallback Studio check" below. Screenshot saved as `docs/media/fallback_pixels_studio.png`.
+- Studio Play Solo with the normal path (EditableImage): not rerun after this change; the EditableImage code path was only changed to hide pixel frames on success.
+
+### Forced-fallback Studio check (2026-12-25, PASS)
+- Method: built a temp place outside the repo from the same source tree plus one server script that sets `Workspace:SetAttribute("ForceSpriteFallback", true)`. In Studio Play Solo this turns off EditableImage, which is the published-place condition.
+- Log lines in the Studio session:
+  - `[FallbackTest] ForceSpriteFallback set`
+  - `[BallHunt] server ready (v0.2.0) — 2107 world instances`
+  - `[BallHunt] client ready`
+  - `[BallHunt] match started mode=1v1 players=1`
+  - No sprite, module or script error from `BallHuntClient` / `SpriteKit` in the Output log.
+- Screenshot `docs/media/fallback_pixels_studio.png` (arena match view, 1v1, 1280×697): the blue cat under "YOU" is real pixel art (partly behind the red bot's name label), the red bot cat is real pixel art, the two HUD team faces (blue left, red right) are real pixel art, and the KICK / PASS buttons are real pixel art. **No blue square with "B" anywhere.**
+- Limit of this check: it was the arena match view, not the lobby menu/hall view. Menus, portal and hall use the same factory function, so they get the same fallback.
+
+### Remaining issues / not verified
+- **Published experience was not tested or changed from here.** Publishing is owner-only (`DECISIONS.md` O-18). The owner must republish the place (Studio → File → Publish to Roblox) for the fix to reach players.
+- **Mobile/touch** was not tested; the fix uses only standard GUI `Frame`s, which work on all clients.
+- **Lobby/menu view with the fallback was not screenshotted**; only the arena match view was seen (cats, HUD faces, buttons).
+- Do **not** publish menu/3D-redesign work from this branch by accident: the fix is in `src/spritekit/SpriteFactory.luau` only.
+- Optional (no longer required): owner can enable **Allow Mesh / Image APIs** to use the EditableImage path in the published place. Without it, the pixel renderer is used and looks the same.
+- **Published matches Reference 2:** NOT CONFIRMED YET. It depends on the owner republishing and checking the live game.
+
+## Part II (Master Prompt v2, 3D redesign) status — see `PROJECT_PROGRESS.md`
+
+Stages 0–8 are built (menu, 3D lobby + portal, matchmaking hall with 1v1–5v5 mode cards, 160×96 stadium, third-person camera, kick/pass HUD, animations, sprites). Studio Play Solo evidence is in `docs/media/stage3_9/` (PC) and `docs/media/stage2_art/` (art). Lune tests: 110 passed, 0 failed. Not verified: touch controls in a match, Local Server multi-client, real phone, live published place. Full detail, pending tasks and next steps: `PROJECT_PROGRESS.md`.
+
+**Last updated:** 2026-12-26 (hall header/name-tag fix confirmed in Studio Play Solo — see `PROJECT_PROGRESS.md`; published sprite fix from 2026-12-25 below)
+**Current phase:** Published sprite bug fixed in code; automated checks and Rojo build pass; Studio check of the forced-fallback path pending/limited (see below). Published-experience verification is still owner-only.
 **Overall progress:** **≈88%** of planned work verified (effort-weighted estimate; see accounting below)
 **Studio runtime verification:** **Play Solo only** — desktop keyboard mode, single client, 1280×697 client area. Mobile/touch, multi-client and device checks were not performed.
 
-## Progress accounting
+## Progress accounting (2026-12-23, Phase 6 scope — earlier status, Part I)
 
 Weighted by the plan's effort estimates (38 units total). A unit only counts when its acceptance check has actually been run; partial units are credited where the Play Solo acceptance check passed but the mobile/multi-client/device part did not.
 

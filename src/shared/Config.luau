@@ -57,9 +57,11 @@ Config.Camera = {
 		PitchDegrees = 20,
 		FollowLerp = 10,
 	},
+	-- Menu framing stays in front of the back entrance arch (z = 38.5) so the
+	-- arch never blocks the plaza / PLAY portal backdrop.
 	Menu = {
-		Position = { x = 0, y = 13, z = 52 },
-		LookAt = { x = 0, y = 4.5, z = 4 },
+		Position = { x = 0, y = 12, z = 34 },
+		LookAt = { x = 0, y = 6, z = -12 },
 		FieldOfView = 60,
 	},
 	YawSensitivity = 0.22, -- degrees per pixel of drag
@@ -97,7 +99,10 @@ Config.Ball = {
 	-- straight back for this long, so a clean tackle is not undone by a
 	-- 0.65s ping-pong loop and the new carrier has a real chance to run/pass.
 	StealBackBlockSeconds = 1.1,
-	InitialStealGrace = 0.2,
+	-- Fair kickoff window: the restart taker gets ~0.9 s to react before a
+	-- touch steal is allowed (previously 0.2 s let a bot strip an idle player
+	-- almost instantly at kickoff).
+	InitialStealGrace = 0.9,
 	LoosePickupRadius = 1.45,
 	PickupBlockSeconds = 0.35,
 	BounceDamping = 0.55,
@@ -162,7 +167,7 @@ Config.Bots = {
 Config.Lobby = {
 	Speed = 18,
 	Bounds = { MinX = -46, MaxX = 46, MinZ = -28, MaxZ = 40 },
-	Spawn = { x = 0, z = 26 },
+	Spawn = { x = 0, z = 16 },
 	BackSpawn = { x = 0, z = -21 },
 	-- Walking into the glowing doorway triggers the transition to the hall.
 	Portal = { x = 0, z = -29, HalfWidth = 6.5, TriggerZ = -25.5 },

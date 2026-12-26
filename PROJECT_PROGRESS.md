@@ -1,103 +1,132 @@
 # BALL HUNT — Project Progress (Master Prompt v2 / 3D redesign)
 
-> **Purpose:** tracker required by `BALL_HUNT_Master_Development_Prompt(1).pdf` — completed work, pending tasks, known bugs, modified files, test evidence and exact next steps, so another agent can continue without guessing.
+> **Purpose:** tracker required by `BALL_HUNT_Master_Development_Prompt(1).pdf` — completed work, pending tasks, known bugs, modified files, test evidence and exact next steps.
 >
-> **Rule:** nothing is marked done without an executed test/observation recorded here. Statuses: `NOT STARTED` · `IN PROGRESS` · `DONE (Auto)` · `DONE (Studio)` · `DONE (PC)` · `PARTIAL` · `BLOCKED` · `NOT RUN`.
+> **Status words:** `NOT STARTED` · `IN PROGRESS` · `DONE (Auto)` · `DONE (Studio)` · `PARTIAL` · `BLOCKED` · `NOT RUN`. Nothing is marked done without a recorded test or observation.
 >
-> **Last updated:** 2026-12-24 (Stage 1 complete; Stage 2 in progress)
-> **Current gate:** **Stage 2 owner visual-approval checkpoint** — preview art exists (`docs/media/stage2_art/`), in-game sprite viewer + Studio screenshots pending before asking the owner: *"Is this visual design suitable, or would you like me to change it?"*
-> Related docs: [PROJECT_PLAN.md](PROJECT_PLAN.md) (Part II §9–§21), [ARCHITECTURE_AND_CONTROLS.md](ARCHITECTURE_AND_CONTROLS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md) (Part I delivery), [TESTING.md](TESTING.md), [DECISIONS.md](DECISIONS.md), [WORK_LOG.md](WORK_LOG.md), [HANDOFF.md](HANDOFF.md).
+> **Last updated:** 2026-12-26 (Stages 3–8 implemented and seen in Studio; hall header fix confirmed in Studio; Stage 9 partly done)
+> **Current gate:** Stage 9 — mobile/touch match check, Local Server multi-client check, live published-place check. Publishing is owner-only.
+> Related docs: [PROJECT_PLAN.md](PROJECT_PLAN.md) (Part II §9–§21), [ARCHITECTURE_AND_CONTROLS.md](ARCHITECTURE_AND_CONTROLS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [TESTING.md](TESTING.md), [DECISIONS.md](DECISIONS.md), [WORK_LOG.md](WORK_LOG.md), [HANDOFF.md](HANDOFF.md).
 
 ## 1. Stage overview
 
 | Stage | Scope | Status | Evidence |
 | --- | --- | --- | --- |
-| 0 | Read PDF v2 + references, audit repo, write plan + this tracker | **DONE (analysis/plan)** | `PROJECT_PLAN.md` Part II, `docs/reference/master_prompt_v2_*.png` |
-| 1 | Branch `3d-redesign`, sprite-API spike, new pure rules/config modules + tests | **DONE (Auto)** (EditableImage API probed in Studio) | 94/94 Lune tests; Studio probe log `0.751.0.7511598_20261224T160353Z_Studio_82666_last.log` |
-| 2 | Cat & rugby-ball pixel-art prototype + sprite pipeline (**owner visual gate**) | **IN PROGRESS** — `tools/art/gen_sprites.py` emits `src/shared/SpriteData.luau`; previews in `docs/media/stage2_art/`; client `SpriteFactory`/`SpriteAnimator` + Studio screenshots + owner question pending | `docs/media/stage2_art/preview_*.png` |
-| 3 | Main menu (Play / Settings / Profile, logo, hero cats) | NOT STARTED | — |
-| 4 | 3D lobby/victory plaza + PLAY portal + matchmaking hall + walking cat | NOT STARTED | — |
-| 5 | Mode selection (1v1–5v5) + queue/matchmaking with labelled bots | NOT STARTED (pure `Matchmaking.luau` done in Stage 1) | `tests/spec_matchmaking.luau` |
-| 6 | Large 3D stadium + third-person match camera + retune | NOT STARTED (Config 160×96 + `CameraMath.luau` done in Stage 1) | `tests/spec_world.luau` |
-| 7 | Core 3D match loop: kick, camera-relative controls, HUD, result → lobby | NOT STARTED (`MatchSim:requestKick` done in Stage 1) | `tests/spec_kick.luau` |
-| 8 | Animations (Idle/Run/Kick/Pass/Celebrate, front/back) + polish | NOT STARTED (32 cat frames + 3 ball frames generated) | `SpriteData.luau` |
-| 9 | Mobile/PC QA, multi-client tests, docs, handoff | NOT STARTED | — |
+| 0 | Read PDF v2 + references, audit repo, write plan + tracker | **DONE** | `PROJECT_PLAN.md` Part II, `docs/reference/` |
+| 1 | Branch `3d-redesign`, sprite-API spike, pure rules/config modules + tests | **DONE (Auto)** | 94/94 Lune tests at that time; Studio probe log |
+| 2 | Cat and rugby-ball pixel-art pipeline + Studio sprite viewer | **DONE (Studio)**; owner approved the art explicitly (see `DECISIONS.md` D-15) | `docs/media/stage2_art/` (`studio_viewer_*.png`) |
+| 3 | Main menu (Play / Settings / Profile, logo, hero cats, tagline) | **DONE (Studio)** — Settings and Profile panels are built in `MenuGui`; Shop is deferred (D-10) | `docs/media/stage3_9/stage3_menu.png` |
+| 4 | 3D lobby/victory plaza, PLAY portal, matchmaking hall, walking cat | **DONE (Studio)** | `docs/media/stage3_9/stage4_lobby.png`, `stage6_lobby_pad.png` |
+| 5 | Mode selection (1v1–5v5) + queue/matchmaking with labelled bots | **PARTIAL** — hall + 5 mode cards seen in Studio, header layout fix confirmed 2026-12-26; queue/match start verified in logs (`match started mode=1v1 players=1`); bot labels in queue UI not screenshotted | `docs/media/stage3_9/stage5_hall_after_header_fix.png`, `stage5_hall_before_header_fix.png`, `tests/spec_matchmaking.luau` |
+| 6 | Large 3D stadium + third-person match camera + retune | **DONE (Studio, PC window only)** | `docs/media/stage3_9/stage7_match.png`, `tests/spec_world.luau` |
+| 7 | Core 3D match loop: kick, camera-relative controls, HUD, result → lobby | **DONE (Studio, PC Play Solo)** for match view + kick/pass buttons + result; full single-run log not re-captured | see §4 and `TESTING.md` T-009 |
+| 8 | Animations (Idle/Run/Kick/Pass/Celebrate, front/back) + polish | **PARTIAL** — frames + selector tested; sprite billboards seen in Studio; every action animation not screenshotted one by one | `tests/spec_animator.luau`, `stage2_art/` |
+| 9 | Mobile/PC QA, multi-client tests, docs, handoff | **IN PROGRESS** — PC Play Solo and one phone device-emulation view done; touch match, Local Server and real device NOT RUN; docs updated | this file, `TESTING.md` |
 
-## 2. Current repository state (2026-12-24, verified)
+## 2. Repository state (2026-12-26, verified)
 
-- **Branch:** `3d-redesign` (created off `visual-redesign` @ `cbd7c9b`); `visual-redesign` pushed to `origin/visual-redesign`; **`main` untouched at `4b7e7e6`**.
-- **Automated tests (re-run 2026-12-24):** `powershell -ExecutionPolicy Bypass -File scripts/test.ps1` → **94 passed, 0 failed** (syntax compile of all 12 `.luau` files + 8 specs).
+- **Branch:** `3d-redesign`. Last commit: `0c2f3bf` (Stage 2). Stages 3–8 code, the published-sprite fix and docs are **uncommitted** in the working tree.
+- **Automated tests:** `./tools/bin/lune.exe run tests/run` → **110 passed, 0 failed** (re-run 2026-12-26).
+- **Build:** `./tools/bin/rojo.exe build default.project.json -o build/BALL_HUNT.rbxlx` → OK, **451,313 bytes**, SHA-256 `cad82b39c87086010b73d1325d8e440f95a6b4cf7cba58837e4cd9a6d8ad11a5`.
 - **Config:** `Config.Version = "0.2.0"`.
-- **Studio probe (Stage 1 spike, Play Solo in Studio 0.751):**
-  - `AssetService.CreateEditableImage` exists; `AssetService:CreateEditableImage({ Size = Vector2.new(4, 4) })` returns an `EditableImage`.
-  - **`WritePixels` / `ReadPixels` are NOT valid members** of `EditableImage` in this Studio build (old API removed).
-  - **`WritePixelsBuffer` / `ReadPixelsBuffer` exist and are functions** → use `WritePixelsBuffer(Vector2.zero, Vector2.new(w, h), buffer)`.
-  - `Content.fromObject(img)` works; `ImageLabel.ImageContent = Content.fromObject(img)` works (`Content{SourceType=Object, Object=EditableImage}`).
-  - `Enum.ResamplerMode.Pixelated` exists; `ImageLabel.ResampleMode = Enum.ResamplerMode.Pixelated` works.
-  - `GuiService:GetGuiInset()` returns `0, 0` in Studio Play Solo (must still be used for mobile safe areas).
-  - Probe log: `%LOCALAPPDATA%\Roblox\logs\0.751.0.7511598_20261224T160353Z_Studio_82666_last.log` (`[Probe]` lines).
-- **Studio automation note:** close ALL `RobloxStudioBeta` processes before running `studio_launch.ps1`; if two Studio windows with the same place title exist, the F5 Play key can go to the wrong window and no Play session starts. Also avoids BOM (`EF BB BF`) in generated Luau files.
+- **Studio:** 0.751.0.7511605 (`version-f5b76192db064e09`). Old version folder `version-f4c79f07a7ec40d0` no longer exists.
 
-## 3. Completed work (Stage 1)
+## 3. Completed work by stage
 
-- **Branch & docs:** created `3d-redesign`; wrote `ARCHITECTURE_AND_CONTROLS.md` skeleton; created `tools/art/gen_sprites.py`.
-- **Config.luau v0.2.0** (pure, validated):
-  - Arena: 160×96 pitch, 8-stud tiles (20×12), `ScoreLineInset=1.2`, `BoundsInsetX=1.0`, `BoundsInsetZ=1.2`, `Origin={0,0,1600}`.
-  - `Camera`: third-person orbit configs for Match/Lobby/Hall/Menu + `YawSensitivity`/`PitchSensitivity` (replaces old fixed top-down camera config).
-  - Ball: `KickSpeed=62`, `KickCooldownSeconds=1.2`, `KickFlightSeconds=2.2`, `KickDrag=0.9`, `KickPickupBlockSeconds=0.4`.
-  - Match: `MinTeamSize=1`, `MaxTeamSize=5` (modes 1v1–5v5).
-  - New sections `Lobby` (speed, bounds, spawn, backSpawn, portal), `Hall` (origin z=220, bounds, spawn), `Matchmaking` (modes 1..5, bot backfill delay 8 s, bot names, `" [BOT]"` suffix, result timer, sync rates).
-  - `validate()` updated for 1..5 team sizes, kick values, matchmaking modes, third-person camera orbit bounds.
-- **MatchSim.luau** (pure rules engine):
-  - New `requestKick(id)`: carrier-only, live-play-only, cooldown-gated (`kickReadyAt`), aims along input (normalised) or facing, light `KickDrag` while attributed, short self-pickup block, `kick` event.
-  - Kick attribution `ball.kick = {fromId, team, time}` with `KickFlightSeconds` expiry; cleared on pickup/catch/pass/steal/bounce/countdown/goal; restarted at countdown and on `clearEntities`.
-  - Kick goals: a kicked ball crossing the opponent score line while attributed scores once for the kicker's team (`goal` event gains `viaKick = true`, `playerId = kicker`). Fixed edge case where the ball hits the back wall in the same tick as crossing the line (attribution kept for the immediate `checkKickGoal`).
-  - Snapshot `ball` adds `kicked`, `kickerTeam`, `kickerId`, `arc`.
-- **New pure modules:**
-  - `CameraMath.luau` — orbit offset/pose, camera-relative `moveVector`, pitch clamp, follow smoothing alpha, `aimPoint` ball bias, `defaultMatchYawDeg(team)` (Blue −90, Red +90).
-  - `LobbyLogic.luau` — bounds clamp, normalised zone step, portal trigger test, hall-local ↔ world conversion (config passed in; no Roblox APIs).
-  - `Matchmaking.luau` — per-mode queues (capacity 2×mode), join/leave, duplicate/bad-mode/queue_full errors, bot backfill after delay with `" [BOT]"` names, real-player replaces waiting bot, ready queue FIFO across modes, `stadium_busy` handling, `getInfo`/`getAllInfo`, `clear`.
-  - `SpriteData.luau` (generated by `tools/art/gen_sprites.py`) — 32 cat frames (Idle 3/Run 4/Kick 3/Pass 3/Celebrate 3 × front/back, 48×58), 3 ball frames (Tilt/TiltAlt/Spin, 40×34), 17 UI/effect icons, Blue/Red palettes (17 keys each), ball + icon palettes, animation metadata.
-- **Tests (94 total, 0 failed):** new `spec_world.luau` (camera math + lobby logic), `spec_sprites.luau` (grid sizes, all 32 frames rectangular, palette completeness, distinct team colours, icons), `spec_matchmaking.luau` (10 cases: capacities, join/leave, queue_full, bot backfill/labelling, backfill off, stadium busy, FIFO, bot swap, clear), `spec_kick.luau` (9 cases: guards/cooldown, aim, expiry, kick goal once, back-wall goal, own-end no-goal, pickups clear attribution, kicker self-block); updated `spec_config.luau` for new arena/modes/camera/lobby values; updated `spec_simulation`, `spec_rules` movement durations for the larger pitch; registered all specs in `tests/run.luau`.
-- **Art generator:** `tools/art/gen_sprites.py` now emits `src/shared/SpriteData.luau` + `docs/media/stage2_art/preview_icons.png` (plus earlier previews). Fixed palette key omissions (`S` scarf-dark, `W` white-shade).
+### Stage 1 (committed `3cd58f6`)
+- `Config.luau` v0.2.0: arena 160×96 at z=1600, third-person camera sections, Kick tunables, team sizes 1..5, `Lobby`, `Hall`, `Matchmaking`.
+- `MatchSim:requestKick` + kick-goal attribution; pure `CameraMath`, `LobbyLogic`, `Matchmaking`, generated `SpriteData`.
+- Tests `spec_world`, `spec_sprites`, `spec_matchmaking`, `spec_kick`.
 
-## 4. Completed work (Stage 2)
+### Stage 2 (committed `0c2f3bf`)
+- `SpriteData.luau` from `tools/art/gen_sprites.py`: 32 cat frames (Idle 3 / Run 4 / Kick 3 / Pass 3 / Celebrate 3 × front/back, 48×58), 3 ball frames (40×34), 17 icons.
+- `SpriteAnimator.luau` (pure, tested), `src/spritekit/SpriteFactory.luau`, `SpriteEntity.luau`, Studio sprite viewer, `docs/media/stage2_art/studio_viewer_*.png`.
+- Owner approved the art explicitly (2026-12-24).
 
-- **Pixel art:** `tools/art/gen_sprites.py` emits `src/shared/SpriteData.luau` ? 32 cat frames (Idle 3 / Run 4 / Kick 3 / Pass 3 / Celebrate 3 ? front + back, 48?58), 3 ball frames (Tilt / TiltAlt / Spin, 40?34), 17 icons, Blue/Red/ball/icon palettes. Offline previews: `docs/media/stage2_art/preview_hero.png`, `preview_back.png`, `preview_blue_frames.png`, `preview_red_frames.png`, `preview_icons.png`.
-- **`src/shared/SpriteAnimator.luau`** (pure, Lune-tested in `tests/spec_animator.luau`): Idle/Run loops, one-shot Kick/Pass/Celebrate with hold then revert to base; front/back hysteresis (?0.12) from facing dot; ignores NaN and unknown actions.
-- **`src/spritekit/SpriteFactory.luau`:** rasterises `SpriteData` grids into an RGBA `buffer` ? `AssetService:CreateEditableImage({Size})` ? `WritePixelsBuffer` ? `Content.fromObject(img)` ? `ImageLabel.ImageContent` with `Enum.ResamplerMode.Pixelated`; caches one EditableImage per frame (`getFrame`, `applyToLabel`, `newImageLabel`, `isAvailable`, `clearCache`). Graceful fallback = team-coloured card (ImageLabel has no `Text` member ? fixed after the first viewer run failed on that line).
-- **`src/spritekit/SpriteEntity.luau`:** upright billboard quad Part + SurfaceGui/ImageLabel (cats 0.085 studs/px, ball 0.075) + ground shadow disc; `setPosition`, `faceCamera`, `setTeam`, `setFacingDot`, `setMoving`, `play`, `setStaticFrame`, `setBallFrame`, `update`, `setVisible`, `destroy`.
-- **Stage-2 viewer (not shipped gameplay):** `viewer/default.project.json`, `viewer/src/server/init.server.luau`, `viewer/src/client/init.client.luau` ? 4-phase viewer (hero / blue sheet / red sheet / icons), built with `rojo build viewer -o %TEMP%\opencode\SpriteViewer.rbxlx`.
-- **Studio in-engine evidence (Play Solo, Studio 0.751, log `0.751.0.7511598_20261224T163055Z_Studio_4843D_last.log`):** `[BallHunt] viewer READY`, `sprites=true` for all phases; screenshots `docs/media/stage2_art/studio_viewer_hero.png`, `studio_viewer_blue_sheet.png`, `studio_viewer_red_sheet.png`, `studio_viewer_icons.png` show crisp pixel-art blue/red cats (front + back, all action rows) and the cream/navy/orange rugby ball rendered as real 3D billboards through EditableImage. Icons sheet screenshot is slightly cropped at the top of the frame grid (viewer framing only, not an asset defect ? offline `preview_icons.png` shows all 17 icons).
-- **Tests:** 105 passed, 0 failed (includes `spec_animator` + compile of `viewer/src`).
-- **Notes:** `SpriteFactory.luau` requires `Script.Parent.SpriteData` (Rojo maps `src/spritekit` ? `StarterPlayerScripts.SpriteKit`, with `SpriteData`/`SpriteAnimator` placed next to it ? see `default.project.json`).
+### Stage 3 — Main menu
+- `src/client/MenuGui.luau`: BALL HUNT wordmark with rugby-ball sprite, blue + red hero cats, green **Play**, navy **Settings** (sound on/off, camera sensitivity, invert Y) and **Profile** (name, matches/wins/losses/goals) panels, tagline "Team up • Play • Score!". Shop is deferred (D-10).
+- `init.client.luau` boots into the `menu` phase; Play fires the `Play` remote; server moves the player to `lobby`.
 
-## 5. Pending tasks (high level — see plan §15)
+### Stage 4 — 3D lobby, portal, hall
+- `src/server/LobbyBuilder.luau`: lavender tiled plaza, glowing PLAY portal doorway, victory-plaza signs, paw banners, cherry and green trees, fences, hedges, "BALL HUNT" signboard, glowing circular spawn pad, neon matchmaking hall at z=220.
+- Server-authoritative lobby/hall walking in `MatchService` using `LobbyLogic`; portal trigger switches to the hall; Back returns to the plaza.
+- `WorldRenderer` shows lobby/hall cats (local "YOU" + other players) as pixel-art billboards; `CameraController` follows in third person with orbit.
 
-- Stages 3–9: Main Menu GUI; 3D Lobby/Victory Plaza + PLAY portal + neon Matchmaking Hall with walking cat; Mode Select GUI (1v1–5v5) + server queues/remotes; large 3D StadiumBuilder (pitch 160×96, goals + checkered nets, stands/crowd, floodlights, banners, cherry/green trees, bushes, flowers, fences); third-person CameraController + camera-relative InputController (PC + mobile) + Kick; rebuilt Reference-B HUD (cat-face scoreboard, timer, joystick, Pass/Kick buttons, result overlay → lobby); animations/effects polish; mobile/PC QA, Local Server multi-client attempt, docs & handoff.
+### Stage 5 — Mode selection and matchmaking
+- `src/client/ModeSelectGui.luau`: neon hall overlay with title, subtitle, five cards **1v1 / 2v2 / 3v3 / 4v4 / 5v5** with blue/red cat-face icons, live queue counts/status, JOIN/LEAVE queue button, BACK TO PLAZA button; landscape row or portrait list layout scaled with `UIScale`.
+- `Matchmaking.luau` (pure, tested): per-mode queues, bot backfill after 8 s with `" [BOT]"` names, real player replaces a waiting bot, FIFO ready queue, `stadium_busy`.
+- `MatchService` wires queue join/leave, bot backfill, room start and State payloads with `queues`.
 
-## 6. Known bugs / limitations at this point
+### Stage 6 — Stadium and camera
+- `src/server/StadiumBuilder.luau`: 160×96 checkerboard pitch (20×12 tiles of 8), white markings, centre circle, big goals with checkered nets, stands with crowd blocks, floodlight towers, banners, trees and dressing; stadium at world z=1600.
+- `CameraController` + `CameraMath`: third-person orbit follow, pitch clamp, smoothing, ball bias, right-mouse / touch-drag look, camera-relative movement in `InputController`.
 
-- **No Part II gameplay feature is wired into Roblox yet** — menu, lobby, portal, mode selection, queue, 3D world, third-person camera, Kick UI, modes 1v1/2v2/4v4 are unimplemented in the running game. Stage 1 delivered pure modules + tests only.
-- Existing `Theme.CatRows`/`CatFactory`/`BallFactory`/`ArenaBuilder`/`MatchService`/`Hud` still run the old top-down 90×55 game; the arena Config change to 160×96 means the existing `ArenaBuilder` and old camera (if still using old config keys) are **temporarily out of sync** until Stages 4/6/7 replace them.
-- `spec_config` still checks legacy `Theme.CatRows` (21×23) because the old `CatFactory` fallback still uses it; remove when the fallback is finalised in Stage 2.
-- Real physical mobile device testing unavailable (owner-side, `NOT RUN`); Local Server multi-client automation not yet verified (`NOT RUN`).
-- Studio automation is slow (Studio needs ~1–4 min to load) and needs a single Studio process; probe succeeds only after killing stray Studio processes.
+### Stage 7 — Match loop, kick, HUD
+- Kick: `MatchSim:requestKick` (Stage 1) wired through the `Kick` remote, `InputController` (E key / Kick button) and `Hud`.
+- `Hud.luau`: top scoreboard with cat-face icons + scores + timer, announcements, touch joystick + KICK / PASS buttons, PC key hints, queue pill, toast, result overlay.
+- `Effects.luau`: built-in sounds, confetti, floating labels, markers, zone offset for the stadium.
+- `MatchService`: one active match room, per-player phases `menu → lobby → hall → queue → match → result → lobby`, labelled bots, disconnect takeover, stats to client.
 
-## 7. Test results log (append per stage)
+### Stage 8 — Animations and polish
+- `SpriteAnimator` drives Idle/Run/Kick/Pass/Celebrate and front/back frames; `SpriteEntity` is the upright billboard; `WorldRenderer` switches frames from snapshots and events; celebrate + confetti on goals.
+
+### Stage 9 — QA, fixes, docs (in progress)
+- **Published-place sprite fix (`src/spritekit/SpriteFactory.luau`, 2026-12-25):** EditableImage is blocked in published places unless the owner enables *Allow Mesh / Image APIs*. The old fallback drew a colour card with the letter "B" (the blue square seen in the published game). The fallback now draws the real pixel art as pooled `Frame`s; the colour card remains only when grid data is missing. Details in `PROJECT_STATUS.md`.
+- **Forced-fallback Studio test (2026-12-25, PASS):** temp place with `Workspace:SetAttribute("ForceSpriteFallback", true)` ran Play Solo: blue cat under "YOU", red bot cat, HUD faces and KICK/PASS buttons all showed as pixel art, no "B" card; log: `[FallbackTest] ForceSpriteFallback set`, `[BallHunt] server ready (v0.2.0) — 2107 world instances`, `[BallHunt] client ready`, `[BallHunt] match started mode=1v1 players=1`; no game script errors. Screenshot `docs/media/fallback_pixels_studio.png`.
+- **Hall header layout fix (2026-12-26):** the Studio screenshot `stage5_hall_before_header_fix.png` showed the Roblox top-bar buttons covering the BACK TO PLAZA button, the title and the subtitle, and the "YOU" tag sitting over the middle mode card. `ModeSelectGui:relayout()` now starts the header below the top bar (landscape y=70/74, portrait y=76/152/214, portrait cards from y=272); `WorldRenderer:setNameTagsEnabled(false)` hides floating name tags in the hall. **Re-checked in Studio Play Solo on 2026-12-26 (PASS):** the current `build/BALL_HUNT.rbxlx` (451,313 bytes) ran menu → Play → lobby → portal → hall; the Back button, title "MATCHMAKING HALL" and subtitle sit below the Roblox top-bar buttons, the floating "YOU" tag is gone, and the blue cat on the hall floor no longer covers the mode cards. Screenshot `docs/media/stage3_9/stage5_hall_after_header_fix.png`; log `0.751.0.7511605_20261226T114435Z_Studio_9F65E_last.log` (`[BallHunt] server ready (v0.2.0) — 2107 world instances`, `[BallHunt] client ready`; no game script errors). Small cosmetic note: the subtitle line crosses the 3D hall wall signage text behind it, so contrast there is a little noisy, but the UI text stays on top and readable. Portrait/list layout was not re-checked.
+
+## 4. Studio evidence (screenshots, 2026-12-25, Studio 0.751 Play Solo, PC window 1280×697)
+
+| File | What it shows |
+| --- | --- |
+| `docs/media/stage2_art/studio_viewer_*.png` | Pixel-art cats (front + back, all frames), rugby ball Tilt/TiltAlt/Spin, icons |
+| `docs/media/stage3_9/stage3_menu.png` | Main menu: BALL HUNT wordmark + ball, blue and red hero cats, Play / Settings / Profile, tagline |
+| `docs/media/stage3_9/stage4_lobby.png` | 3D plaza: "YOU" blue cat facing PLAY portal, VICTORY PLAZA / TEAM UP • SCORE! / MATCHMAKING HALL signs, spawn pad, walk hint |
+| `docs/media/stage3_9/stage6_lobby_pad.png` | Lobby with glowing spawn pad, yes same view with ring |
+| `docs/media/stage3_9/stage5_hall_before_header_fix.png` | Matchmaking hall overlay BEFORE the fix: title, subtitle, five mode cards (1v1 "0/2" … 5v5 "0/10"), JOIN QUEUE buttons; top bar covers the header and "YOU" tag over a card (2026-12-25) |
+| `docs/media/stage3_9/stage5_hall_after_header_fix.png` | Matchmaking hall overlay AFTER the fix (2026-12-26, same build 451,313 bytes): Roblox top-bar buttons in a clear strip at the top, Back button + "MATCHMAKING HALL" title + subtitle below them, no "YOU" tag, blue cat on the hall floor between the wall signs and the five mode cards, all JOIN QUEUE buttons visible |
+| `docs/media/stage3_9/stage7_match.png` | Stadium match third-person view: scoreboard (blue cat 0, timer 1:50, red cat 1), YOUR blue cat at centre, stands/crowd/banners/trees, KICK (E) and PASS (SPACE) buttons, control hint |
+| `docs/media/stage3_9/stage9_iphone17pro_lobby.png` | Studio device emulation "iPhone 17 Pro" landscape: lobby renders inside the phone frame with touch/UI present |
+| `docs/media/fallback_pixels_studio.png` | Forced pixel fallback (published-place condition): cats, HUD faces, buttons as pixel art |
+
+## 5. Pending tasks / not verified
+
+- **Touch controls in a match** (joystick drag, KICK/PASS taps, touch camera drag on a phone viewport): NOT RUN. Only the lobby was seen in phone device emulation.
+- **Other viewports** (portrait phone, tablet, 4:3): ModeSelectGui portrait/list layout and Hud relayout are written and scaled by code, but not observed in Studio.
+- **Local Server multi-client** (2+ players seeing each other in lobby, same queue combining, bot replacement on disconnect, spectator overflow): NOT RUN — manual checklist in `HANDOFF.md`.
+- **Hall portrait/list layout** after the header fix: not re-checked in Studio (only the desktop/landscape row layout was seen on 2026-12-26).
+- **Result overlay → lobby return** in the current Stage 7 code: seen in earlier round screenshots (`act_result*`, `act_lobby` in the earlier capture round) but not re-captured after the last Hud edits; treated as PARTIAL.
+- **Audio audibility:** built-in sounds, not audibly verified.
+- **Published experience:** not tested from here (owner-only publishing). The owner must republish to put the pixel fallback fix in the live game.
+- **Real phone/tablet:** not available; owner action.
+
+## 6. Known bugs / limitations
+
+- Published game used to show a blue square with "B" instead of the blue cat — **fixed in code** (`SpriteFactory` pixel fallback), verified in Studio under forced fallback; live game pending owner republish.
+- Shop button and the reference's third arrow-up touch button are deferred (D-10).
+- One match room / one stadium at a time; other ready queues wait with "Stadium busy" (D-07).
+- No DataStore persistence: stats/settings are session-only (D-10).
+- Bot pacing and rule values are provisional (see `DECISIONS.md` O-xx / D-xx).
+- Old Part I modules (`ArenaBuilder`, `CatFactory`, `BallFactory`) remain in the tree but are not used by the Part II server (`init.server.luau` builds lobby/hall/stadium only).
+
+## 7. Test results log
 
 | Date | Stage | Check | Result | Evidence |
 | --- | --- | --- | --- | --- |
-| 2026-12-24 | 0 | `scripts/test.ps1` baseline (pre-Plan v2 code) | **59 passed, 0 failed** | terminal output; details in `TESTING.md` |
-| 2026-12-24 | 0 | PDF v2 extraction | 4 pages, 2 embedded images extracted & inspected | `docs/reference/master_prompt_v2_*.png` |
-| 2026-12-24 | 1 | Studio API probe (Play Solo, Studio 0.751) | `CreateEditableImage` OK; `WritePixelsBuffer`/`ReadPixelsBuffer` OK; `WritePixels`/`ReadPixels` missing; `Content.fromObject` + `ImageLabel.ImageContent` OK; `ResamplerMode.Pixelated` OK | `0.751.0.7511598_20261224T160353Z_Studio_82666_last.log` `[Probe]` lines |
-| 2026-12-24 | 1 | `scripts/test.ps1` after Stage 1 modules | **94 passed, 0 failed** | terminal output; `TESTING.md` |
-| 2026-12-24 | 2 | `python tools/art/gen_sprites.py` | 32 cat frames + 3 ball frames + 17 icons emitted; previews rendered | `src/shared/SpriteData.luau`, `docs/media/stage2_art/` |
-| — | 2–9 | (to be filled after each stage) | — | — |
+| 2026-12-24 | 0 | `scripts/test.ps1` baseline (Part I code) | 59 passed, 0 failed | `TESTING.md` |
+| 2026-12-24 | 1 | Studio API probe (Play Solo, Studio 0.751) | `CreateEditableImage`, `WritePixelsBuffer`, `Content.fromObject`, `ImageContent`, `ResamplerMode.Pixelated` OK; `WritePixels`/`ReadPixels` missing | `TESTING.md` T-008b |
+| 2026-12-24 | 1 | Lune tests after Stage 1 modules | 94 passed, 0 failed | `TESTING.md` T-008 |
+| 2026-12-24 | 2 | Sprite generator + Studio sprite viewer | 32 cat frames, 3 ball frames, 17 icons; viewer READY with `sprites=true`; screenshots inspected | `docs/media/stage2_art/` |
+| 2026-12-24 | 2 | Lune tests after Stage 2 (animator, viewer compile) | 105 passed, 0 failed | `TESTING.md` T-009 |
+| 2026-12-25 | 3–8 | Studio Play Solo runs (PC, Studio 0.751): menu, lobby, portal, hall/mode select, 1v1 match with HUD and kick/pass, device emulation lobby (iPhone 17 Pro) | Screens seen and inspected; matches started with labelled bots; no game script errors in the session logs checked | `docs/media/stage3_9/*.png` |
+| 2026-12-25 | 9 | Forced pixel-fallback Studio run (`ForceSpriteFallback = true`) | Pixel-art cats/HUD/buttons, no "B" card; `[BallHunt] server ready (v0.2.0) — 2107 world instances`, `[BallHunt] client ready`, `match started mode=1v1 players=1` | `docs/media/fallback_pixels_studio.png`; log `0.751.0.7511605_20261225T231029Z_Studio_8F1FB_last.log` |
+| 2026-12-26 | 9 | `./tools/bin/lune.exe run tests/run` after hall layout fix | **110 passed, 0 failed** | terminal output |
+| 2026-12-26 | 9 | Rojo build after hall layout fix | OK, 451,313 bytes, SHA-256 `cad82b39…ad11a5` | `build/BALL_HUNT.rbxlx` |
+| 2026-12-26 | 9 | Studio Play Solo re-check of the hall after the header fix (menu → Play → walk to portal → hall, desktop "Current device") | **PASS** — Back button, title and subtitle below the top bar; no "YOU" tag; mode cards clear; `[BallHunt] server ready (v0.2.0) — 2107 world instances`, `[BallHunt] client ready`; no game script errors | `docs/media/stage3_9/stage5_hall_after_header_fix.png`; log `0.751.0.7511605_20261226T114435Z_Studio_9F65E_last.log` |
 
 ## 8. Exact next steps
 
-1. **Finish Stage 2:** write `src/client/SpriteFactory.luau` (EditableImage rasteriser using `WritePixelsBuffer`, pixelated ImageLabel, fallback), `SpriteAnimator.luau` / `SpriteEntity.luau`, a minimal Stage-2 viewer hook for Studio screenshots, capture genuine Studio screenshots into `docs/media/stage2_art/`, update `PROJECT_PROGRESS.md`/`TESTING.md`/`WORK_LOG.md`.
-2. **Owner visual checkpoint:** show cats + rugby ball preview/screenshots and ask exactly: *"Is this visual design suitable, or would you like me to change it?"* If no reply within 10 minutes, record approval as *assumed-by-timeout* (not explicit) in `DECISIONS.md` and continue.
-3. **Stage 3:** `MenuGui.luau` (BALL HUNT logo, rugby ball, blue/red cats, Play/Settings/Profile, tagline), client flow enum Menu → Lobby → Hall → Match; server `Players.CharacterAutoLoads=false` world state.
-4. **Stage 4–7** per `PROJECT_PLAN.md` §15; update this file and other docs after every stage, commit at each milestone on `3d-redesign`.
+1. Owner republishes the place (`File → Publish to Roblox` in Studio) so players get the pixel-art fallback fix; check the live game shows the blue cat under "YOU" (no "B" square).
+2. Studio Test → Device: phone landscape and portrait in a match — joystick drag, KICK/PASS taps, touch camera drag, scoreboard and button placement; also the hall in phone portrait (list layout).
+3. Studio Test → Local Server with 2 clients: both see each other in the lobby, same mode queue combines, disconnect hands the cat to a bot, match ends → both return to the lobby.
+4. Optional polish from Reference B: richer BALL HUNT logo outline, bot badges on the scoreboard, dust puffs under running feet; optional subtitle backdrop in the hall for contrast against the wall signs.

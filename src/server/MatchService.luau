@@ -1,6 +1,20 @@
 --!strict
--- BALL HUNT — server adapter: roster, bots, remotes, snapshots and visuals.
--- All rules live in the pure MatchSim; all bot decisions live in BotBrain.
+-- BALL HUNT — server session & match service (Master Prompt v2, Stages 3-6).
+--
+-- One server-authoritative pipeline:
+--   menu -> Play -> lobby (Victory Plaza) -> walk into PLAY portal ->
+--   hall (Matchmaking) -> QueueJoin(mode) -> Matchmaking queues (bot backfill
+--   after BotFillDelaySeconds, bots always labelled " [BOT]") -> one stadium
+--   match at a time (Mode + MatchSim + BotBrain) -> result overlay ->
+--   back to the lobby.
+--
+-- Remotes (ReplicatedStorage.BallHunt.Remotes):
+--   client -> server: Move(dx, dz), Pass, Kick, Play, QueueJoin(mode),
+--                     QueueLeave, LeaveMatch, LeaveHall, Ready
+--   server -> client: State(payload)       lobby/hall/menu state for one player
+--                     StateSync(payload)   match snapshot + result at 20 Hz
+--                     MatchEvent(event)    MatchSim events for FX/sounds
+--                     Notice(text)         transient UI toast (e.g. queue full)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,11 +22,6 @@ local RunService = game:GetService("RunService")
 
 local MatchService = {}
 MatchService.__index = MatchService
-
-local BOT_NAMES: { [string]: { string } } = {
-	Blue = { "Mochi", "Biscuit", "Pebble", "Nori", "Sprout" },
-	Red = { "Pepper", "Mango", "Clover", "Dash", "Tango" },
-}
 
 local function clamp(v: number, lo: number, hi: number): number
 	if v < lo then
@@ -38,242 +47,418 @@ local function ensureRemote(folder: Instance, name: string): RemoteEvent
 	return remote
 end
 
+local function buildWorldFolder(): Folder
+	local existing = workspace:FindFirstChild("BallHuntWorld")
+	if existing then
+		existing:Destroy()
+	end
+	local world = Instance.new("Folder")
+	world.Name = "BallHuntWorld"
+	world.Parent = workspace
+	return world
+end
+
 function MatchService.new(shared: Instance)
 	local self = setmetatable({}, MatchService)
 	self.shared = shared
 	self.Config = require(shared.Config)
-	self.Theme = require(shared.Theme)
 	self.MatchSim = require(shared.MatchSim)
 	self.BotBrain = require(shared.BotBrain)
-	self.ArenaBuilder = require(script.Parent.ArenaBuilder)
-	self.CatFactory = require(script.Parent.CatFactory)
-	self.BallFactory = require(script.Parent.BallFactory)
+	self.MatchmakingLogic = require(shared.Matchmaking)
+	self.LobbyLogic = require(shared.LobbyLogic)
+	self.LobbyBuilder = require(script.Parent.LobbyBuilder)
+	self.StadiumBuilder = require(script.Parent.StadiumBuilder)
 
-	self.arena = self.ArenaBuilder.build()
-	self.sim = self.MatchSim.new(self.Config)
-	self.brain = self.BotBrain.new(self.Config)
+	self.world = buildWorldFolder()
+	self.lobby = self.LobbyBuilder.build(self.Config, self.world)
+	self.stadium = self.StadiumBuilder.build(self.Config, self.world)
 
-	self.humans = {} :: { [number]: any }
-	self.humanOrder = {} :: { number }
-	self.models = {} :: { [string]: Model }
-	self.syncAccumulator = 0
+	self.mm = self.MatchmakingLogic.new(self.Config)
+	self.recs = {} :: { [number]: any }
+	self.byId = {} :: { [string]: any }
+	self.order = {} :: { any }
+	self.match = nil :: any
+	self.now = os.clock()
+	self.lobbySyncAcc = 0
+	self.botCounter = 0
 	self.errorCount = 0
 	self.lastError = nil
-	self.ballAngle = 0
 	self.started = false
 
-	self.ballModel = self.BallFactory.create(self.arena.Folders.Ball)
-	self.ballModel:PivotTo(CFrame.new(0, 0.08, 0))
-
-	local remotesFolder = self.shared:FindFirstChild("Remotes")
+	local remotesFolder = shared:FindFirstChild("Remotes")
 	if not remotesFolder then
 		remotesFolder = Instance.new("Folder")
 		remotesFolder.Name = "Remotes"
-		remotesFolder.Parent = self.shared
+		remotesFolder.Parent = shared
 	end
 	self.remotes = {
+		-- client -> server
 		Move = ensureRemote(remotesFolder, "Move"),
 		Pass = ensureRemote(remotesFolder, "Pass"),
+		Kick = ensureRemote(remotesFolder, "Kick"),
+		Play = ensureRemote(remotesFolder, "Play"),
+		QueueJoin = ensureRemote(remotesFolder, "QueueJoin"),
+		QueueLeave = ensureRemote(remotesFolder, "QueueLeave"),
+		LeaveMatch = ensureRemote(remotesFolder, "LeaveMatch"),
+		LeaveHall = ensureRemote(remotesFolder, "LeaveHall"),
+		Ready = ensureRemote(remotesFolder, "Ready"),
+		-- server -> client
+		State = ensureRemote(remotesFolder, "State"),
 		StateSync = ensureRemote(remotesFolder, "StateSync"),
 		MatchEvent = ensureRemote(remotesFolder, "MatchEvent"),
 		Notice = ensureRemote(remotesFolder, "Notice"),
-		Ready = ensureRemote(remotesFolder, "Ready"),
 	}
 	return self
 end
 
-function MatchService:botDisplayName(team: string, slot: number): string
-	local names = BOT_NAMES[team] or BOT_NAMES.Blue
-	local base = names[((slot - 1) % #names) + 1]
-	return base
+-- ------------------------------------------------------------- helpers -------
+
+function MatchService:botDisplayName(counter: number): string
+	local cfg = self.Config.Matchmaking
+	local base = cfg.BotNames[((counter - 1) % #cfg.BotNames) + 1]
+	return base .. (cfg.BotSuffix or " [BOT]")
 end
 
--- ------------------------------------------------------------ assignment ----
+function MatchService:sanitizeMove(dx: any, dz: any): (number, number)
+	if not isFiniteNumber(dx) or not isFiniteNumber(dz) then
+		return 0, 0
+	end
+	local x = clamp(dx, -1, 1)
+	local z = clamp(dz, -1, 1)
+	local mag = math.sqrt(x * x + z * z)
+	if mag > 1 then
+		x /= mag
+		z /= mag
+	end
+	return x, z
+end
 
-function MatchService:activeHumanCount(): number
-	local n = 0
-	for _, uid in ipairs(self.humanOrder) do
-		local rec = self.humans[uid]
-		if rec and rec.team then
-			n += 1
+function MatchService:notify(rec: any, text: string)
+	pcall(function()
+		self.remotes.Notice:FireClient(rec.player, text)
+	end)
+end
+
+-- ------------------------------------------------------------ state sync ----
+
+function MatchService:sendState(rec: any)
+	if not rec or not rec.player or not rec.player.Parent then
+		return
+	end
+	local cfg = self.Config
+	local payload: any = {
+		phase = rec.phase,
+		x = rec.x,
+		z = rec.z,
+		fx = rec.fx,
+		fz = rec.fz,
+		queuedMode = rec.queuedMode,
+	}
+	if rec.phase == "lobby" or rec.phase == "hall" then
+		local players = {}
+		for _, other in ipairs(self.order) do
+			if other ~= rec and other.phase == rec.phase and other.player.Parent then
+				table.insert(players, {
+					id = other.id,
+					name = other.name,
+					x = other.x,
+					z = other.z,
+					fx = other.fx,
+					fz = other.fz,
+					queued = other.queuedMode ~= nil,
+				})
+			end
 		end
+		payload.players = players
+	end
+	if rec.phase == "hall" then
+		payload.queues = self.mm:getAllInfo(self.now, self.match == nil)
+	end
+	if rec.phase == "match" then
+		payload.team = rec.team
+		payload.slot = rec.slot
+		payload.mode = if self.match then self.match.mode else nil
+	end
+	pcall(function()
+		self.remotes.State:FireClient(rec.player, payload)
+	end)
+end
+
+function MatchService:sendStateToZone(zone: string)
+	for _, rec in ipairs(self.order) do
+		if rec.phase == zone and rec.player.Parent then
+			self:sendState(rec)
+		end
+	end
+end
+
+function MatchService:sendStateToMatch(m: any)
+	if not m then
+		return
+	end
+	for _, rec in pairs(m.players) do
+		if rec.player.Parent then
+			self:sendState(rec)
+		end
+	end
+end
+
+function MatchService:syncMatchNow(m: any)
+	m = m or self.match
+	if not m then
+		return
+	end
+	local snap = m.sim:getSnapshot()
+	for _, rec in pairs(m.players) do
+		if rec.player.Parent then
+			local payload = {
+				snapshot = snap,
+				mode = m.mode,
+				team = rec.team,
+				slot = rec.slot,
+				result = m.result,
+			}
+			pcall(function()
+				self.remotes.StateSync:FireClient(rec.player, payload)
+			end)
+		end
+	end
+end
+
+function MatchService:broadcastEvents(m: any, events: { any })
+	if not m or #events == 0 then
+		return
+	end
+	for _, event in ipairs(events) do
+		for _, rec in pairs(m.players) do
+			if rec.player.Parent then
+				pcall(function()
+					self.remotes.MatchEvent:FireClient(rec.player, event)
+				end)
+			end
+		end
+	end
+end
+
+-- ---------------------------------------------------------- zone changes ----
+
+function MatchService:goLobby(rec: any, atBack: boolean)
+	local cfg = self.Config
+	rec.phase = "lobby"
+	rec.inMatch = false
+	rec.team = nil
+	rec.slot = nil
+	rec.moveX, rec.moveZ = 0, 0
+	if atBack then
+		rec.x, rec.z = cfg.Lobby.BackSpawn.x, cfg.Lobby.BackSpawn.z
+		rec.fx, rec.fz = 0, 1
+	else
+		rec.x, rec.z = cfg.Lobby.Spawn.x, cfg.Lobby.Spawn.z
+		rec.fx, rec.fz = 0, -1
+	end
+	self:sendState(rec)
+end
+
+function MatchService:goHall(rec: any)
+	local cfg = self.Config
+	rec.phase = "hall"
+	rec.x, rec.z = cfg.Hall.Spawn.x, cfg.Hall.Spawn.z
+	rec.fx, rec.fz = 0, -1
+	rec.moveX, rec.moveZ = 0, 0
+	self:sendState(rec)
+end
+
+function MatchService:leaveQueue(rec: any): boolean
+	if rec.queuedMode == nil then
+		return false
+	end
+	self.mm:leave(rec.id)
+	rec.queuedMode = nil
+	return true
+end
+
+-- -------------------------------------------------------------- matchmaking --
+
+function MatchService:startMatch(action: any)
+	local cfg = self.Config
+	local sim = self.MatchSim.new(cfg)
+	local m = {
+		mode = action.mode,
+		sim = sim,
+		brain = self.BotBrain.new(cfg),
+		players = {} :: { [string]: any },
+		result = nil :: any,
+		overAt = nil :: number?,
+		syncAcc = 1,
+		startedAt = self.now,
+	}
+	self.match = m
+
+	for i, entry in ipairs(action.entries) do
+		local team = if i <= action.mode then "Blue" else "Red"
+		local slot = if i <= action.mode then i else i - action.mode
+		local created = sim:addEntity(entry.id, team, entry.isBot, entry.name, slot)
+		if created and not entry.isBot then
+			local rec = self.byId[entry.id]
+			if rec and rec.player.Parent then
+				rec.phase = "match"
+				rec.inMatch = true
+				rec.team = team
+				rec.slot = slot
+				rec.queuedMode = nil
+				rec.moveX, rec.moveZ = 0, 0
+				m.players[entry.id] = rec
+			end
+		end
+	end
+
+	if next(m.players) == nil then
+		self.match = nil
+		return
+	end
+
+	local events = sim:drainEvents()
+	self:broadcastEvents(m, events)
+	self:sendStateToMatch(m)
+	self:syncMatchNow(m)
+	print(string.format("[BallHunt] match started mode=%dv%d players=%d", action.mode, action.mode, self:countMatchHumans(m)))
+end
+
+function MatchService:countMatchHumans(m: any): number
+	local n = 0
+	for _ in pairs(m.players) do
+		n += 1
 	end
 	return n
 end
 
-function MatchService:humanCounts(): { [string]: number }
-	local counts = { Blue = 0, Red = 0 }
-	for _, uid in ipairs(self.humanOrder) do
-		local rec = self.humans[uid]
-		if rec and rec.team then
-			counts[rec.team] += 1
-		end
+-- Removes a human from the active match. If other humans remain, their cat is
+-- handed to a clearly labelled bot at the same position so play continues.
+-- Returns true when the match was torn down (no humans left).
+function MatchService:detachFromMatch(rec: any): boolean
+	local m = self.match
+	if not m or not rec.inMatch then
+		rec.inMatch = false
+		return false
 	end
-	return counts
+	m.players[rec.id] = nil
+	rec.inMatch = false
+	rec.team = nil
+	rec.slot = nil
+	local entity = m.sim.entities[rec.id]
+	if entity and next(m.players) ~= nil then
+		self.botCounter += 1
+		local botId = "RBOT_" .. tostring(self.botCounter)
+		m.sim:replaceEntity(rec.id, botId, true, self:botDisplayName(self.botCounter))
+	elseif entity then
+		-- Last human left: close the room.
+		self.match = nil
+		return true
+	end
+	return false
 end
 
--- Provisional balancing: send the next human to the team with fewer humans;
--- ties go to Blue. Returns nil when both teams have MaxTeamSize humans.
-function MatchService:chooseTeam(): string?
-	local counts = self:humanCounts()
-	local maxPer = self.Config.Match.MaxTeamSize
-	local blue = counts.Blue
-	local red = counts.Red
-	if blue < red and blue < maxPer then
-		return "Blue"
-	elseif red < blue and red < maxPer then
-		return "Red"
-	end
-	if blue <= red then
-		if blue < maxPer then
-			return "Blue"
-		end
-	elseif red < maxPer then
-		return "Red"
-	end
-	return nil
-end
-
-function MatchService:sendAssignment(rec: any)
-	local payload = {
-		team = rec.team,
-		spectating = rec.spectating == true,
-		displayName = rec.player.DisplayName,
-		teamSize = self.Config.Match.TeamSize,
-		maxTeamSize = self.Config.Match.MaxTeamSize,
-	}
-	pcall(function()
-		self.remotes.Notice:FireClient(rec.player, "assignment", payload)
-	end)
-end
-
--- ---------------------------------------------------------------- models -----
-
-function MatchService:destroyModel(id: string)
-	local model = self.models[id]
-	if model then
-		model:Destroy()
-	end
-	self.models[id] = nil
-end
-
-function MatchService:destroyAllModels()
-	for id in pairs(self.models) do
-		self:destroyModel(id)
-	end
-end
-
-function MatchService:ensureModel(e: any): Model
-	local model = self.models[e.id]
-	if model then
-		return model
-	end
-	model = self.CatFactory.create(e.team, e.isBot, e.displayName)
-	model:SetAttribute("EntityId", e.id)
-	model:SetAttribute("Slot", e.slot)
-	model.Parent = self.arena.Folders.Cats
-	self.models[e.id] = model
-	return model
-end
-
-function MatchService:updateVisuals()
-	local sim = self.sim
-	local alive: { [string]: boolean } = {}
-	for _, id in ipairs(sim.order) do
-		local e = sim.entities[id]
-		if e then
-			alive[id] = true
-			local model = self:ensureModel(e)
-			local fx, fz = e.facingX, e.facingZ
-			if math.abs(fx) + math.abs(fz) < 0.01 then
-				fx = if e.team == "Blue" then 1 else -1
-				fz = 0
-			end
-			local pos = Vector3.new(e.x, 0.09, e.z)
-			model:PivotTo(CFrame.lookAt(pos, Vector3.new(e.x + fx, 0.09, e.z + fz)))
-		end
-	end
-	for id in pairs(self.models) do
-		if not alive[id] then
-			self:destroyModel(id)
-		end
-	end
-
-	-- Ball visual: roll orientation follows velocity / carrier facing.
-	local ball = sim.ball
-	local vx, vz = ball.vx, ball.vz
-	if ball.carrierId ~= nil then
-		local carrier = sim.entities[ball.carrierId]
-		if carrier then
-			vx, vz = carrier.facingX, carrier.facingZ
-		end
-	end
-	local speed = math.sqrt(vx * vx + vz * vz)
-	if speed > 0.05 then
-		self.ballAngle = math.atan2(-vz, vx)
-	end
-	self.ballModel:PivotTo(CFrame.new(ball.x, 0.08, ball.z) * CFrame.Angles(0, self.ballAngle, 0))
-end
-
--- --------------------------------------------------------------- roster -----
-
-function MatchService:desiredTeamSize(team: string): number
-	local cfg = self.Config
-	local counts = self:humanCounts()
-	local other = if team == "Blue" then "Red" else "Blue"
-	-- Bots fill to TeamSize, and never leave one side short-handed when the
-	-- other side has more humans (up to MaxTeamSize).
-	return clamp(math.max(cfg.Match.TeamSize, counts[other]), cfg.Match.TeamSize, cfg.Match.MaxTeamSize)
-end
-
-function MatchService:reconcileBots()
-	local cfg = self.Config
-	local sim = self.sim
-	if not cfg.Bots.Enabled then
+function MatchService:endMatch(m: any)
+	if self.match ~= m then
 		return
 	end
-	for _, team in ipairs(cfg.Teams) do
-		local target = self:desiredTeamSize(team)
-		local entities = sim:teamEntities(team)
-
-		-- Remove surplus bots, highest slot first. Humans are never removed here.
-		if #entities > target then
-			local bots = {}
-			for _, e in ipairs(entities) do
-				if e.isBot then
-					table.insert(bots, e)
-				end
-			end
-			table.sort(bots, function(a, b)
-				return a.slot > b.slot
-			end)
-			local surplus = #entities - target
-			for i = 1, math.min(surplus, #bots) do
-				self:destroyModel(bots[i].id)
-				sim:removeEntity(bots[i].id)
-			end
-			entities = sim:teamEntities(team)
+	self.match = nil
+	local endedPlayers = {}
+	for id, rec in pairs(m.players) do
+		table.insert(endedPlayers, rec)
+	end
+	for _, rec in ipairs(endedPlayers) do
+		if rec.player.Parent then
+			self:goLobby(rec, false)
 		end
+	end
+	self:sendStateToZone("lobby")
+	print(string.format("[BallHunt] match ended mode=%dv%d", m.mode, m.mode))
+end
 
-		-- Fill every empty slot up to target with a bot.
-		if #entities < target then
-			local used: { [number]: boolean } = {}
-			for _, e in ipairs(entities) do
-				used[e.slot] = true
-			end
-			local count = #entities
-			for slot = 1, cfg.Match.MaxTeamSize do
-				if count >= target then
-					break
+function MatchService:stepMatch(dt: number, now: number)
+	local m = self.match
+	if not m then
+		return
+	end
+	local cfg = self.Config
+	local sim = m.sim
+
+	if m.overAt == nil then
+		if next(m.players) then
+			for id, rec in pairs(m.players) do
+				if sim.entities[id] then
+					sim:setInput(id, rec.moveX, rec.moveZ)
 				end
-				if not used[slot] then
-					local botId = "BOT_" .. team .. "_" .. tostring(slot)
-					if not sim.entities[botId] then
-						local botName = self:botDisplayName(team, slot)
-						local created = sim:addEntity(botId, team, true, botName, slot)
-						if created then
-							count += 1
-						end
+			end
+		end
+		m.brain:update(sim, dt)
+		local events = sim:update(dt)
+		if #events > 0 then
+			self:broadcastEvents(m, events)
+		end
+		if sim.phase == "MatchOver" then
+			m.overAt = now + cfg.Matchmaking.ResultSeconds
+			m.result = {
+				winner = sim.winner or "Draw",
+				blue = sim.scores.Blue,
+				red = sim.scores.Red,
+				reason = sim.matchEndReason or "time",
+				mode = m.mode,
+				resultSeconds = cfg.Matchmaking.ResultSeconds,
+			}
+			self:sendStateToMatch(m)
+		end
+	elseif now >= m.overAt then
+		self:endMatch(m)
+		return
+	end
+
+	m.syncAcc += dt
+	local interval = 1 / cfg.Runtime.StateSyncHz
+	if m.syncAcc >= interval then
+		m.syncAcc = m.syncAcc % interval
+		self:syncMatchNow(m)
+	end
+end
+
+-- ----------------------------------------------------------- lobby / hall ---
+
+function MatchService:stepLobby(dt: number)
+	local cfg = self.Config
+	local hallExitZ = cfg.Hall.Bounds.MaxZ - 0.8 -- 17.2
+	for _, rec in ipairs(self.order) do
+		if rec.player.Parent then
+			if rec.phase == "lobby" then
+				local nx, nz, moved = self.LobbyLogic.step(rec.x, rec.z, rec.moveX, rec.moveZ, dt, cfg.Lobby.Speed, cfg.Lobby.Bounds)
+				if moved then
+					local dx, dz = nx - rec.x, nz - rec.z
+					rec.x, rec.z = nx, nz
+					local len = math.sqrt(dx * dx + dz * dz)
+					if len > 1e-4 then
+						rec.fx, rec.fz = dx / len, dz / len
+					end
+					if self.LobbyLogic.inPortal(rec.x, rec.z, cfg.Lobby.Portal) then
+						self:goHall(rec)
+						self:sendStateToZone("lobby")
+						self:sendStateToZone("hall")
+					end
+				end
+			elseif rec.phase == "hall" then
+				local nx, nz, moved = self.LobbyLogic.step(rec.x, rec.z, rec.moveX, rec.moveZ, dt, cfg.Hall.Speed, cfg.Hall.Bounds)
+				if moved then
+					local dx, dz = nx - rec.x, nz - rec.z
+					rec.x, rec.z = nx, nz
+					local len = math.sqrt(dx * dx + dz * dz)
+					if len > 1e-4 then
+						rec.fx, rec.fz = dx / len, dz / len
+					end
+					if rec.z >= hallExitZ and math.abs(rec.x) <= 6.6 then
+						-- Walking out of the exit cancels any queue and returns to the plaza.
+						self:leaveQueue(rec)
+						self:goLobby(rec, true)
+						self:sendStateToZone("hall")
+						self:sendStateToZone("lobby")
 					end
 				end
 			end
@@ -281,180 +466,95 @@ function MatchService:reconcileBots()
 	end
 end
 
--- Tries to seat a human record on `team`, replacing that team's lowest-slot
--- bot (keeping its exact position and ball links) or taking a free slot.
--- PROVISIONAL (O-16): slot 1 is the kickoff taker, so a joining human takes
--- over the most involved bot and is in the play immediately instead of
--- standing at a deep cover spot.
-function MatchService:tryAdmitHuman(rec: any, team: string): boolean
-	local sim = self.sim
-	local bot: any = nil
-	for _, e in ipairs(sim:teamEntities(team)) do
-		if e.isBot and (not bot or e.slot < bot.slot) then
-			bot = e
-		end
-	end
-	if bot then
-		local entity = sim:replaceEntity(bot.id, rec.id, false, rec.player.DisplayName)
-		if entity then
-			self:destroyModel(bot.id)
-			rec.team = team
-			rec.spectating = false
-			return true
-		end
-	end
-	-- No bot to swap with: only possible if bots are disabled or the team is
-	-- below strength with no bots; addEntity enforces MaxTeamSize.
-	local entity = sim:addEntity(rec.id, team, false, rec.player.DisplayName)
-	if entity then
-		rec.team = team
-		rec.spectating = false
-		return true
-	end
-	return false
-end
-
-function MatchService:promoteSpectators()
-	for _, uid in ipairs(self.humanOrder) do
-		local rec = self.humans[uid]
-		if rec and rec.spectating then
-			local team = self:chooseTeam()
-			if team and self:tryAdmitHuman(rec, team) then
-				self:sendAssignment(rec)
-			end
-		end
-	end
-end
+-- --------------------------------------------------------------- players ----
 
 function MatchService:onPlayerAdded(player: Player)
-	if self.humans[player.UserId] then
+	if self.recs[player.UserId] then
 		return
 	end
+	local cfg = self.Config
 	local rec = {
 		player = player,
 		id = tostring(player.UserId),
-		team = nil :: string?,
-		spectating = false,
+		name = player.DisplayName,
+		phase = "menu",
+		x = cfg.Lobby.Spawn.x,
+		z = cfg.Lobby.Spawn.z,
+		fx = 0,
+		fz = -1,
+		moveX = 0,
+		moveZ = 0,
+		queuedMode = nil,
+		inMatch = false,
+		team = nil,
+		slot = nil,
 	}
-	self.humans[player.UserId] = rec
-	table.insert(self.humanOrder, player.UserId)
-
-	local team = self:chooseTeam()
-	if team then
-		if not self:tryAdmitHuman(rec, team) then
-			rec.team = nil
-			rec.spectating = true
-		end
-	else
-		rec.spectating = true
-	end
-
-	self:promoteSpectators()
-	self:reconcileBots()
-	self:sendAssignment(rec)
-	self:syncNow()
+	self.recs[player.UserId] = rec
+	self.byId[rec.id] = rec
+	table.insert(self.order, rec)
 end
 
 function MatchService:onPlayerRemoving(player: Player)
-	local rec = self.humans[player.UserId]
+	local rec = self.recs[player.UserId]
 	if not rec then
 		return
 	end
-	self.humans[player.UserId] = nil
-	for i, uid in ipairs(self.humanOrder) do
-		if uid == player.UserId then
-			table.remove(self.humanOrder, i)
+	local zoneBefore = rec.phase
+	-- 1. If they were in the match, hand their cat to a bot (or close the room).
+	self:detachFromMatch(rec)
+	-- 2. Remove from matchmaking queues.
+	if self.mm:queueModeOf(rec.id) ~= nil then
+		self.mm:leave(rec.id)
+	end
+	rec.queuedMode = nil
+	self.recs[player.UserId] = nil
+	self.byId[rec.id] = nil
+	for i, other in ipairs(self.order) do
+		if other == rec then
+			table.remove(self.order, i)
 			break
 		end
 	end
-
-	if rec.team and self.sim.entities[rec.id] then
-		local old = self.sim.entities[rec.id]
-		local slot = old.slot
-		local team = old.team
-		if self:activeHumanCount() > 0 then
-			if self.Config.Bots.Enabled then
-				-- Hand the cat over to a bot at the same spot so play continues.
-				local botId = "BOT_" .. team .. "_" .. tostring(slot)
-				if self.sim.entities[botId] then
-					self.sim:removeEntity(botId)
-				end
-				local entity = self.sim:replaceEntity(rec.id, botId, true, self:botDisplayName(team, slot))
-				if not entity then
-					self.sim:removeEntity(rec.id)
-				end
-			else
-				self.sim:removeEntity(rec.id)
-			end
-			self:destroyModel(rec.id)
-		else
-			-- Last human left: clear the pitch and wait for the next player.
-			self:clearMatch()
-		end
-	end
-
-	if self:activeHumanCount() > 0 then
-		self:promoteSpectators()
-		self:reconcileBots()
-	end
-	self:syncNow()
-end
-
-function MatchService:clearMatch()
-	for _, id in ipairs(table.clone(self.sim.order)) do
-		self:destroyModel(id)
-	end
-	self.sim:clearEntities()
-	self:destroyAllModels()
-	self.sim:newMatch()
-	self.sim:drainEvents()
-	self.syncAccumulator = 0
-	self:updateVisuals()
-end
-
--- --------------------------------------------------------------- network ----
-
-function MatchService:processEvents(events: { any })
-	if #events == 0 then
-		return
-	end
-	for _, event in ipairs(events) do
-		pcall(function()
-			self.remotes.MatchEvent:FireAllClients(event)
-		end)
+	if zoneBefore == "lobby" or zoneBefore == "hall" then
+		self:sendStateToZone(zoneBefore)
 	end
 end
 
-function MatchService:syncNow()
-	if self:activeHumanCount() <= 0 then
-		return
-	end
-	local snapshot = self.sim:getSnapshot()
-	pcall(function()
-		self.remotes.StateSync:FireAllClients(snapshot)
-	end)
-end
+-- --------------------------------------------------------------- heartbeat --
 
 function MatchService:step(dt: number)
-	if self:activeHumanCount() <= 0 then
-		return
-	end
-	local frameDt = clamp(dt, 0, self.Config.Runtime.MaxFrameDt)
+	self.now = os.clock()
+	local cfg = self.Config
+	local frameDt = clamp(dt, 0, cfg.Runtime.MaxFrameDt)
 	if frameDt <= 0 then
 		return
 	end
-	self.brain:update(self.sim, frameDt)
-	local events = self.sim:update(frameDt)
-	self:processEvents(events)
-	self:updateVisuals()
 
-	self.syncAccumulator += frameDt
-	local interval = 1 / self.Config.Runtime.StateSyncHz
-	if self.syncAccumulator >= interval then
-		self.syncAccumulator = self.syncAccumulator % interval
-		self:syncNow()
+	self:stepLobby(frameDt)
+
+	local action = self.mm:tick(self.now, self.match == nil)
+	if action then
+		self:startMatch(action)
+	end
+
+	if self.match then
+		self:stepMatch(frameDt, self.now)
+	end
+
+	-- Periodic lobby / hall / queue state sync.
+	self.lobbySyncAcc += frameDt
+	local interval = 1 / cfg.Matchmaking.LobbySyncHz
+	if self.lobbySyncAcc >= interval then
+		self.lobbySyncAcc = self.lobbySyncAcc % interval
+		for _, rec in ipairs(self.order) do
+			if rec.player.Parent and (rec.phase == "lobby" or rec.phase == "hall") then
+				self:sendState(rec)
+			end
+		end
 	end
 end
+
+-- ---------------------------------------------------------------- remotes ---
 
 function MatchService:start()
 	if self.started then
@@ -462,44 +562,114 @@ function MatchService:start()
 	end
 	self.started = true
 
-	-- Client -> server: movement vector only. The server never accepts positions.
 	self.remotes.Move.OnServerEvent:Connect(function(player: Player, dx: any, dz: any)
-		local rec = self.humans[player.UserId]
-		if not rec or rec.spectating or not rec.team then
-			return
-		end
-		if not isFiniteNumber(dx) or not isFiniteNumber(dz) then
-			return
-		end
-		if not self.sim.entities[rec.id] then
-			return
-		end
-		self.sim:setInput(rec.id, dx, dz)
-	end)
-
-	-- Client -> server: request a pass. Timing/target rules live in MatchSim.
-	self.remotes.Pass.OnServerEvent:Connect(function(player: Player)
-		local rec = self.humans[player.UserId]
-		if not rec or rec.spectating or not rec.team then
-			return
-		end
-		if not self.sim.entities[rec.id] then
-			return
-		end
-		self.sim:requestPass(rec.id)
-	end)
-
-	-- Client boot handshake: the client may load after PlayerAdded already
-	-- fired, so it asks for its assignment and a fresh snapshot once ready.
-	self.remotes.Ready.OnServerEvent:Connect(function(player: Player)
-		local rec = self.humans[player.UserId]
+		local rec = self.recs[player.UserId]
 		if not rec then
 			return
 		end
-		self:sendAssignment(rec)
-		pcall(function()
-			self.remotes.StateSync:FireClient(player, self.sim:getSnapshot())
-		end)
+		local x, z = self:sanitizeMove(dx, dz)
+		rec.moveX, rec.moveZ = x, z
+	end)
+
+	self.remotes.Pass.OnServerEvent:Connect(function(player: Player)
+		local rec = self.recs[player.UserId]
+		local m = self.match
+		if not rec or not m or not rec.inMatch then
+			return
+		end
+		if m.sim.entities[rec.id] then
+			m.sim:requestPass(rec.id)
+		end
+	end)
+
+	self.remotes.Kick.OnServerEvent:Connect(function(player: Player)
+		local rec = self.recs[player.UserId]
+		local m = self.match
+		if not rec or not m or not rec.inMatch then
+			return
+		end
+		if m.sim.entities[rec.id] then
+			m.sim:requestKick(rec.id)
+		end
+	end)
+
+	self.remotes.Play.OnServerEvent:Connect(function(player: Player)
+		local rec = self.recs[player.UserId]
+		if not rec or rec.phase ~= "menu" then
+			return
+		end
+		self:goLobby(rec, false)
+		self:sendState(rec)
+		self:sendStateToZone("lobby")
+	end)
+
+	self.remotes.QueueJoin.OnServerEvent:Connect(function(player: Player, modeArg: any)
+		local rec = self.recs[player.UserId]
+		if not rec or rec.phase ~= "hall" then
+			return
+		end
+		local mode = tonumber(modeArg)
+		if not mode or mode % 1 ~= 0 then
+			return
+		end
+		local ok, err = self.mm:join(mode, rec.id, rec.name, os.clock())
+		if not ok then
+			local text = "That mode is not available."
+			if err == "queue_full" then
+				text = "Queue is full of players - try another mode!"
+			elseif err == "already_queued" then
+				text = "You are already in a queue."
+			end
+			self:notify(rec, text)
+			return
+		end
+		rec.queuedMode = mode
+		self:notify(rec, string.format("Searching for %dv%d...", mode, mode))
+		self:sendStateToZone("hall")
+	end)
+
+	self.remotes.QueueLeave.OnServerEvent:Connect(function(player: Player)
+		local rec = self.recs[player.UserId]
+		if not rec or rec.phase ~= "hall" then
+			return
+		end
+		if self:leaveQueue(rec) then
+			self:sendStateToZone("hall")
+		end
+	end)
+
+	self.remotes.LeaveHall.OnServerEvent:Connect(function(player: Player)
+		local rec = self.recs[player.UserId]
+		if not rec or rec.phase ~= "hall" then
+			return
+		end
+		self:leaveQueue(rec)
+		self:goLobby(rec, true)
+		self:sendState(rec)
+		self:sendStateToZone("hall")
+		self:sendStateToZone("lobby")
+	end)
+
+	self.remotes.LeaveMatch.OnServerEvent:Connect(function(player: Player)
+		local rec = self.recs[player.UserId]
+		if not rec or not rec.inMatch then
+			return
+		end
+		self:detachFromMatch(rec)
+		self:goLobby(rec, false)
+		self:sendState(rec)
+		self:sendStateToZone("lobby")
+	end)
+
+	self.remotes.Ready.OnServerEvent:Connect(function(player: Player)
+		local rec = self.recs[player.UserId]
+		if not rec then
+			return
+		end
+		self:sendState(rec)
+		if rec.inMatch and self.match then
+			self:syncMatchNow(self.match)
+		end
 	end)
 
 	Players.PlayerAdded:Connect(function(player)
@@ -524,9 +694,6 @@ function MatchService:start()
 			end
 		end
 	end)
-
-	self:updateVisuals()
-	self:syncNow()
 end
 
 return MatchService

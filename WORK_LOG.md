@@ -130,3 +130,40 @@ Chronological record. Newest entries are appended at the bottom. Every meaningfu
 **Checks:** 105/105 Lune tests; Studio in-engine screenshots inspected (pixel cats front/back all frames, ball Tilt/TiltAlt/Spin, icons).
 
 **Errors:** (1) `ImageLabel` has no `Text` member - fallback card is now colour-only. (2) `capture_viewer.ps1` log polling via `ReadAllText` never detected READY (lock / encoding) - kept looping until timeout; replaced by manual `holdkeys.ps1` + `shot.ps1` for this run. (3) First Studio log check showed stale READY from an old session - always pick the newest log and verify timestamp.
+
+## 2026-12-25 — Master Prompt v2 Part II: Stages 3–8 (uncommitted)
+
+**Actions**
+- Main menu: `src/client/MenuGui.luau` (wordmark + ball sprite, hero cats, Play / Settings / Profile, tagline); client boots into `menu` phase and Play fires the `Play` remote.
+- Lobby/hall: `src/server/LobbyBuilder.luau` (plaza, PLAY portal, signs, pad, trees, fences, signboard, neon hall) + server-authoritative lobby/hall walking in `MatchService` using `LobbyLogic`; portal trigger → hall.
+- Mode select / matchmaking: `src/client/ModeSelectGui.luau` (five cards 1v1–5v5 with cat faces, counts/status, JOIN/LEAVE, BACK TO PLAZA; landscape/portrait layouts) wired to `Matchmaking.luau` queues, bot backfill with `[BOT]` names, FIFO ready queue, `stadium_busy`.
+- Stadium and camera: `src/server/StadiumBuilder.luau` (160×96 pitch, goals/nets, stands/crowd, floodlights, banners, trees), `CameraController` + `CameraMath` third-person follow/orbit.
+- Match: Kick remote + E key / KICK button, rebuilt `Hud` (cat-face scoreboard, timer, joystick, KICK/PASS, hints, result overlay), `Effects` zone offset, `WorldRenderer` match snapshots/animations, `InputController` camera-relative movement and camera drag.
+- Studio Play Solo runs (PC, Studio 0.751): screenshots of menu, lobby, hall, 1v1 match HUD, and phone-emulation lobby; copied to `docs/media/stage3_9/`.
+- Published sprite fallback: `SpriteFactory.luau` fallback now draws the pixel grid as pooled `Frame`s (`buildRects`/`getRects`/`drawPixelArt`/`hidePixelArt`, attribute `SpriteRenderMode`); forced-fallback Studio run passed (see `TESTING.md` T-010 and `docs/media/fallback_pixels_studio.png`).
+
+**Checks:** Lune 110/110; Rojo build OK (450,548 bytes before the 12-26 edit); Studio screenshots inspected.
+
+**Errors:** published-place sprite fallback (D-16, T-010); hall header overlap and "YOU" tag over cards (D-17, T-011, fixed 2026-12-26).
+
+## 2026-12-26 — Stage 9 fixes and documentation
+
+**Actions**
+- `src/client/ModeSelectGui.luau`: header row moved below the Roblox top bar (landscape title y=70, Back y=74, subtitle y=128; portrait Back y=76, title y=152, subtitle y=214, cards from y=272).
+- `src/client/WorldRenderer.luau`: new `setNameTagsEnabled`; floating name tags hidden while in the hall so the "YOU" tag does not cover a mode card.
+- Copied Studio evidence into `docs/media/stage3_9/`; rewrote `PROJECT_PROGRESS.md`; updated `ARCHITECTURE_AND_CONTROLS.md`, `TESTING.md` (T-009…T-011), `DECISIONS.md` (D-16, D-17), `PROJECT_STATUS.md`.
+
+**Checks:** `./tools/bin/lune.exe run tests/run` → 110 passed, 0 failed; `rojo build` → OK, 451,313 bytes, SHA-256 `cad82b39…ad11a5`.
+
+**Not verified at that time:** hall after header fix in Studio; touch match; Local Server multi-client; live published place.
+
+## 2026-12-26 (later) — Studio re-check of the hall header fix
+
+**Actions**
+- Opened `build/BALL_HUNT.rbxlx` (451,313 bytes) in Studio 0.751 Play Solo (desktop, "Current device"): F5 → menu → click Play → lobby → hold W into the PLAY portal → hall. Log `0.751.0.7511605_20261226T114435Z_Studio_9F65E_last.log`.
+- Saved the screenshot as `docs/media/stage3_9/stage5_hall_after_header_fix.png`.
+- Updated `PROJECT_PROGRESS.md`, `TESTING.md` (T-009 table, T-011), `DECISIONS.md` (D-17), `ARCHITECTURE_AND_CONTROLS.md`, `PROJECT_STATUS.md`.
+
+**Result:** PASS. Back button, title "MATCHMAKING HALL" and subtitle are below the Roblox top-bar buttons; no floating "YOU" tag in the hall; blue cat sits on the hall floor without covering a mode card; all five cards and JOIN QUEUE buttons readable. Log: `[BallHunt] server ready (v0.2.0) — 2107 world instances`, `[BallHunt] client ready`; no game script errors.
+
+**Minor / not verified:** subtitle line crosses the 3D wall sign text behind it (a little noisy, still readable); portrait/list layout of the hall not re-checked; touch match, Local Server multi-client, live published place still NOT RUN.

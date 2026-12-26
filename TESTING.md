@@ -175,3 +175,42 @@ Place `%TEMP%\opencode\probe\probe.rbxlx` (Rojo-built), Studio 0.751, Play Solo,
 - In-game rendering of sprites in Studio (Stage 2 viewer) — NOT RUN yet.
 - Mobile/device emulation, physical mobile device, Local Server multi-client — NOT RUN (will be attempted in Stage 9).
 - Visual approval checkpoint for cats/ball — PENDING owner response (Stage 2).
+
+## T-009 — Stages 3–8 Studio Play Solo evidence (2026-12-25, PC window 1280×697)
+
+Studio 0.751, place `build/BALL_HUNT.rbxlx`, Play Solo, "Current device" desktop plus one phone emulation check.
+
+Screens inspected and saved under `docs/media/stage3_9/`:
+
+| File | Observed |
+| --- | --- |
+| `stage3_menu.png` | Main menu on join: BALL HUNT wordmark with rugby ball, blue and red hero cats, Play / Settings / Profile buttons, tagline. |
+| `stage4_lobby.png`, `stage6_lobby_pad.png` | 3D lobby: "YOU" blue cat (front/back pixel art), glowing PLAY portal, signs, spawn pad, trees/hedges/fences, bottom instruction "Walk into the glowing PLAY portal to enter the Matchmaking Hall". |
+| `stage5_hall_before_header_fix.png` | Matchmaking hall overlay BEFORE the fix: title, subtitle, five mode cards 1v1–5v5 with cat-face pairs, queue counts 0/2 … 0/10, JOIN QUEUE buttons, BACK TO PLAZA. Defect seen: Roblox top-bar buttons cover the Back button, title and subtitle; "YOU" tag sits over a card (fixed 2026-12-26, see T-011). |
+| `stage5_hall_after_header_fix.png` | Matchmaking hall overlay AFTER the fix (2026-12-26 play-through: menu → Play → lobby → walk into PLAY portal → hall): top-bar buttons in their own strip at the top, Back button and "MATCHMAKING HALL" title directly below them, subtitle under the title, no floating "YOU" tag, blue cat on the hall floor behind the floor area, five mode cards 1v1–5v5 with JOIN QUEUE buttons. Cosmetic note: the subtitle crosses the 3D wall signage text behind it. |
+| `stage7_match.png` | Stadium match third-person view: scoreboard with cat faces + scores + timer (1:50), "YOU" blue cat at centre on the 160×96 checkerboard pitch, stands, crowd, banners, trees, KICK (E) and PASS (SPACE) buttons, control hints. |
+| `stage9_iphone17pro_lobby.png` | Studio device emulation "iPhone 17 Pro" landscape: lobby renders inside the phone frame with the Roblox top bar. |
+
+Logs: Studio server log lines `[BallHunt] server ready (v0.2.0) — 2107 world instances`, `[BallHunt] client ready`, `[BallHunt] match started mode=1v1 players=1` were seen in the server log of the same build (fallback run, see T-010). Studio-side errors in the logs belong to Roblox built-in plugins (`sabuiltin_Assistant`, `CoreGui` TopBar), not to `BallHuntServer`/`BallHuntClient`.
+
+**Not verified:** touch joystick/buttons in a match, phone portrait/tablet match layout, Local Server multi-client, result overlay in this exact build, audible sound, live published place.
+
+## T-010 — Published-place sprite fallback (2026-12-25, PASS in Studio)
+
+- Problem: published game showed a blue square with "B" instead of the blue cat. Root cause: `EditableImage` blocked in published places without owner ID-verified *Allow Mesh / Image APIs*; old fallback drew a team colour card with the first letter of the team.
+- Fix: `SpriteFactory` fallback draws the real pixel grid as pooled `Frame`s.
+- Test: temp place (outside repo) from the same source + server script setting `Workspace:SetAttribute("ForceSpriteFallback", true)`; Studio Play Solo, log `0.751.0.7511605_20261225T231029Z_Studio_8F1FB_last.log`.
+  - Log: `[FallbackTest] ForceSpriteFallback set`; `[BallHunt] server ready (v0.2.0) — 2107 world instances`; `[BallHunt] client ready`; `[BallHunt] match started mode=1v1 players=1`; no errors from `BallHuntClient`/`SpriteKit`.
+  - Screenshot `docs/media/fallback_pixels_studio.png`: blue cat under "YOU", red bot cat, HUD team faces and KICK/PASS buttons all as pixel art; no "B" card.
+- Published live place not tested (owner-only publishing).
+
+## T-011 — Automated checks and hall header fix (2026-12-26)
+
+- `./tools/bin/lune.exe run tests/run` → **110 passed, 0 failed**.
+- `./tools/bin/rojo.exe build default.project.json -o build/BALL_HUNT.rbxlx` → OK, 451,313 bytes, SHA-256 `cad82b39c87086010b73d1325d8e440f95a6b4cf7cba58837e4cd9a6d8ad11a5`.
+- Changes: `ModeSelectGui:relayout()` moves Back button/title/subtitle below the Roblox top-bar strip (landscape y=70/74, portrait y=76/152/214, portrait cards from y=272). `WorldRenderer:setNameTagsEnabled` hides floating name tags in the hall.
+- Result at that time limited to compile + unit tests + build.
+- **Studio re-check (2026-12-26, PASS):** opened `build/BALL_HUNT.rbxlx` (451,313 bytes) in Studio 0.751 Play Solo, desktop "Current device", log `0.751.0.7511605_20261226T114435Z_Studio_9F65E_last.log`. Steps: Play Solo (F5) → main menu → click Play → lobby → hold W to walk into the PLAY portal → hall. Log lines: `[BallHunt] server ready (v0.2.0) — 2107 world instances` at 11:51:36Z, `[BallHunt] client ready` at 11:51:39Z. No errors from `BallHuntServer`/`BallHuntClient`; the only error lines in the log are Roblox built-in (`HangMonitor`, `BackendConfigCacheManager`) and a 400 from a dev HTTP trace.
+  - Observed in `docs/media/stage3_9/stage5_hall_after_header_fix.png` (cropped and zoomed to inspect the top area): Roblox top-bar icons end at about y=255 of the window; the Back button and "MATCHMAKING HALL" title start at about y=295 and the subtitle at about y=328, so all three are clear of the top bar. No "YOU" tag is drawn anywhere in the hall. The blue cat stands on the hall floor between the wall signs and the mode cards and covers no card. All five mode cards, queue counts (0/2 … 0/10) and JOIN QUEUE buttons are readable.
+  - Minor: the subtitle line sits over the 3D hall wall sign text in the background, so contrast there is a little noisy (text is still on top and readable). Not changed.
+  - Not re-checked: portrait/list layout on a phone emulation or device.

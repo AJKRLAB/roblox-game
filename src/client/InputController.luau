@@ -1,265 +1,256 @@
--- BALL HUNT — PC + mobile input.
+--!strict
+-- BALL HUNT — unified PC + mobile input (Master Prompt v2 controls).
 --
--- PC:     WASD / arrow keys move, Space passes.
--- Mobile: left-half touch joystick moves, on-screen Pass button passes.
+-- PC:
+--   W A S D / arrow keys  -> camera-relative movement
+--   Space                 -> Pass
+--   E                     -> Kick
+--   hold right mouse + move -> rotate camera
+-- Mobile:
+--   left thumb joystick (dynamic anchor in the lower-left area) -> movement
+--   Pass / Kick buttons (HUD, fire callbacks)                   -> actions
+--   drag on the right half of the screen                        -> rotate camera
 --
--- This controller only produces a normalised movement vector and a pass
--- request; it never moves anything locally. The server stays authoritative.
+-- Movement is always converted through CameraMath.moveVector using the
+-- camera's current yaw, so "up" is always away from the camera.
 
-local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage:WaitForChild("BallHunt")
+local CameraMath = require(Shared.CameraMath)
 
 local InputController = {}
 InputController.__index = InputController
 
 local MOVE_KEYS = {
-	[Enum.KeyCode.W] = "up",
-	[Enum.KeyCode.Up] = "up",
-	[Enum.KeyCode.S] = "down",
-	[Enum.KeyCode.Down] = "down",
-	[Enum.KeyCode.A] = "left",
-	[Enum.KeyCode.Left] = "left",
-	[Enum.KeyCode.D] = "right",
-	[Enum.KeyCode.Right] = "right",
+	[Enum.KeyCode.W] = true,
+	[Enum.KeyCode.A] = true,
+	[Enum.KeyCode.S] = true,
+	[Enum.KeyCode.D] = true,
+	[Enum.KeyCode.Up] = true,
+	[Enum.KeyCode.Down] = true,
+	[Enum.KeyCode.Left] = true,
+	[Enum.KeyCode.Right] = true,
 }
 
-function InputController.new(config, remotes)
+local JOYSTICK_RADIUS = 64
+
+function InputController.new(hud: any)
 	local self = setmetatable({}, InputController)
-	self.config = config
-	self.remotes = remotes
+	self.hud = hud
+	self.keys = {} :: { [Enum.KeyCode]: boolean }
 	self.enabled = false
-	self.canPass = false
-	self.keys = {}
-	self.touchMode = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-	self.joystick = {
-		active = false,
-		touch = nil,
-		originX = 0,
-		originY = 0,
-		dx = 0,
-		dy = 0,
-		x = 0,
-		z = 0,
-		radius = 62,
-		deadzone = 0.14,
-	}
-	self.moveX = 0
-	self.moveZ = 0
-	self.lastSentX = 0
-	self.lastSentZ = 0
-	self.sentZero = true
-	self.sendAccumulator = 0
-	self.nextPassAt = 0
-	self.onPass = nil
-	self.started = false
-	self.touchConnections = {}
+	self.touchMode = UserInputService.TouchEnabled
+	self.joystickTouch = nil :: InputObject?
+	self.joystickCenter = Vector2.zero
+	self.joystickX = 0
+	self.joystickForward = 0
+	self.lookTouch = nil :: InputObject?
+	self.lookDX = 0
+	self.lookDY = 0
+	self.rmbDown = false
+	self.onPass = nil :: (() -> ())?
+	self.onKick = nil :: (() -> ())?
+	self.connections = {}
+
+	local function connect(signal: RBXScriptSignal, fn: (...any) -> ())
+		table.insert(self.connections, signal:Connect(fn))
+	end
+
+	connect(UserInputService.InputBegan, function(input: InputObject, processed: boolean)
+		if processed then
+			return
+		end
+		if not self.enabled then
+			return
+		end
+		if MOVE_KEYS[input.KeyCode] then
+			self.keys[input.KeyCode] = true
+		elseif input.KeyCode == Enum.KeyCode.Space then
+			if self.onPass then
+				self.onPass()
+			end
+		elseif input.KeyCode == Enum.KeyCode.E then
+			if self.onKick then
+				self.onKick()
+			end
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+			self.rmbDown = true
+		end
+	end)
+
+	connect(UserInputService.InputEnded, function(input: InputObject)
+		if MOVE_KEYS[input.KeyCode] then
+			self.keys[input.KeyCode] = false
+		end
+		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			self.rmbDown = false
+		end
+	end)
+
+	connect(UserInputService.InputChanged, function(input: InputObject)
+		if not self.enabled then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseMovement and self.rmbDown then
+			self.lookDX += input.Delta.X
+			self.lookDY += input.Delta.Y
+		end
+	end)
+
+	-- ------------------------------------------------------- touch paths ----
+	local function endTouch(touch: InputObject)
+		if touch == self.joystickTouch then
+			self.joystickTouch = nil
+			self.joystickX = 0
+			self.joystickForward = 0
+			if self.hud then
+				self.hud:resetJoystick()
+			end
+		end
+		if touch == self.lookTouch then
+			self.lookTouch = nil
+		end
+	end
+
+	connect(UserInputService.TouchStarted, function(touch: InputObject, processed: boolean)
+		if not self.enabled then
+			return
+		end
+		if not self.touchMode then
+			self.touchMode = true
+			if self.hud then
+				self.hud:setTouchVisible(true)
+			end
+		end
+		if processed then
+			return
+		end
+		local cam = workspace.CurrentCamera
+		local vw = if cam then cam.ViewportSize.X else 1280
+		local vh = if cam then cam.ViewportSize.Y else 720
+		-- InputObject.Position is a Vector3; convert once to a 2D Vector2.
+		local pos = Vector2.new(touch.Position.X, touch.Position.Y)
+		if self.hud and self.hud:isPointOnActionButton(pos) then
+			return
+		end
+		if pos.X < vw * 0.46 and pos.Y > vh * 0.38 then
+			-- Dynamic joystick: the base appears where the thumb lands.
+			self.joystickTouch = touch
+			self.joystickCenter = pos
+			self.joystickX = 0
+			self.joystickForward = 0
+			if self.hud then
+				self.hud:showJoystickAt(pos)
+			end
+		elseif pos.X >= vw * 0.40 and pos.Y > vh * 0.12 then
+			self.lookTouch = touch
+		end
+	end)
+
+	connect(UserInputService.TouchMoved, function(touch: InputObject, processed: boolean)
+		if not self.enabled then
+			return
+		end
+		local pos = Vector2.new(touch.Position.X, touch.Position.Y)
+		if touch == self.joystickTouch then
+			if processed and self.hud and self.hud:isPointOnActionButton(pos) then
+				return
+			end
+			local delta = pos - self.joystickCenter
+			local nx = math.clamp(delta.X / JOYSTICK_RADIUS, -1, 1)
+			local ny = math.clamp(delta.Y / JOYSTICK_RADIUS, -1, 1)
+			local mag = math.sqrt(nx * nx + ny * ny)
+			if mag > 1 then
+				nx /= mag
+				ny /= mag
+			end
+			if mag < 0.14 then
+				nx, ny = 0, 0
+			end
+			self.joystickX = nx
+			self.joystickForward = -ny
+			if self.hud then
+				self.hud:updateJoystick(nx, ny)
+			end
+		elseif touch == self.lookTouch then
+			self.lookDX += touch.Delta.X
+			self.lookDY += touch.Delta.Y
+		end
+	end)
+
+	connect(UserInputService.TouchEnded, function(touch: InputObject)
+		endTouch(touch)
+	end)
+
 	return self
 end
 
-function InputController:triggerPass(): boolean
-	if not self.canPass then
-		return false
+function InputController:setEnabled(enabled: boolean)
+	if self.enabled == enabled then
+		return
 	end
-	local now = os.clock()
-	if now < self.nextPassAt then
-		return false
-	end
-	self.nextPassAt = now + self.config.Ball.PassCooldownSeconds
-	if self.onPass then
-		self.onPass()
-	end
-	return true
-end
-
--- 1 = ready, 0 = just pressed (used by the Pass button overlay).
-function InputController:getPassReadiness(): number
-	local remaining = self.nextPassAt - os.clock()
-	if remaining <= 0 then
-		return 1
-	end
-	return math.clamp(1 - remaining / self.config.Ball.PassCooldownSeconds, 0, 1)
-end
-
-function InputController:setActive(enabled: boolean, canPass: boolean)
 	self.enabled = enabled
-	self.canPass = canPass
 	if not enabled then
 		self.keys = {}
-		self.joystick.active = false
-		self.joystick.touch = nil
-		self.joystick.dx = 0
-		self.joystick.dy = 0
-		self.joystick.x = 0
-		self.joystick.z = 0
-	end
-end
-
-function InputController:releaseJoystick()
-	local j = self.joystick
-	j.active = false
-	j.touch = nil
-	j.dx = 0
-	j.dy = 0
-	j.x = 0
-	j.z = 0
-end
-
-function InputController:computeMoveVector(): (number, number)
-	local j = self.joystick
-	if j.active then
-		return j.x, j.z
-	end
-	local dx = (if self.keys.right then 1 else 0) - (if self.keys.left then 1 else 0)
-	local dz = (if self.keys.down then 1 else 0) - (if self.keys.up then 1 else 0)
-	if dx ~= 0 and dz ~= 0 then
-		local inv = 1 / math.sqrt(2)
-		dx *= inv
-		dz *= inv
-	end
-	return dx, dz
-end
-
-function InputController:onTouchStart(input: InputObject)
-	if not self.touchMode then
-		return
-	end
-	if input.UserInputType ~= Enum.UserInputType.Touch then
-		return
-	end
-	local j = self.joystick
-	if j.active then
-		return
-	end
-	local pos = input.Position
-	local cam = workspace.CurrentCamera
-	local vp = if cam then cam.ViewportSize else Vector2.new(1280, 720)
-	if pos.X <= vp.X * 0.5 and pos.Y >= vp.Y * 0.45 then
-		j.active = true
-		j.touch = input
-		j.originX = pos.X
-		j.originY = pos.Y
-		j.dx = 0
-		j.dy = 0
-		j.x = 0
-		j.z = 0
-	end
-end
-
-function InputController:onTouchMove(input: InputObject)
-	local j = self.joystick
-	if not j.active or j.touch ~= input then
-		return
-	end
-	local pos = input.Position
-	local dx = pos.X - j.originX
-	local dy = pos.Y - j.originY
-	local mag = math.sqrt(dx * dx + dy * dy)
-	local maxR = j.radius
-	if mag > maxR then
-		dx = dx / mag * maxR
-		dy = dy / mag * maxR
-		mag = maxR
-	end
-	j.dx = dx
-	j.dy = dy
-	local norm = mag / maxR
-	if norm < j.deadzone then
-		j.x = 0
-		j.z = 0
-	else
-		-- Screen +Y is world +Z (camera looks straight down with -Z up).
-		j.x = dx / maxR
-		j.z = dy / maxR
-	end
-end
-
-function InputController:start()
-	if self.started then
-		return
-	end
-	self.started = true
-
-	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
-		if input.UserInputType == Enum.UserInputType.Keyboard then
-			if gameProcessed then
-				return
-			end
-			local action = MOVE_KEYS[input.KeyCode]
-			if action then
-				self.keys[action] = true
-			elseif input.KeyCode == Enum.KeyCode.Space then
-				self:triggerPass()
-			end
-		elseif input.UserInputType == Enum.UserInputType.Touch then
-			self:onTouchStart(input)
-		end
-	end)
-
-	UserInputService.InputChanged:Connect(function(input: InputObject, _gameProcessed: boolean)
-		if input.UserInputType == Enum.UserInputType.Touch then
-			self:onTouchMove(input)
-		end
-	end)
-
-	UserInputService.InputEnded:Connect(function(input: InputObject, _gameProcessed: boolean)
-		if input.UserInputType == Enum.UserInputType.Keyboard then
-			local action = MOVE_KEYS[input.KeyCode]
-			if action then
-				self.keys[action] = false
-			end
-		elseif input.UserInputType == Enum.UserInputType.Touch then
-			local j = self.joystick
-			if j.active and j.touch == input then
-				self:releaseJoystick()
-			end
-		end
-	end)
-
-	UserInputService.WindowFocusReleased:Connect(function()
-		self.keys = {}
-		self:releaseJoystick()
-	end)
-
-	RunService.Heartbeat:Connect(function(dt: number)
-		self:step(dt)
-	end)
-end
-
-function InputController:step(dt: number)
-	local x, z = 0, 0
-	if self.enabled then
-		x, z = self:computeMoveVector()
-	end
-	self.moveX = x
-	self.moveZ = z
-
-	local hz = self.config.Runtime.InputSendHz
-	local interval = 1 / hz
-	local changed = math.abs(x - self.lastSentX) > 0.02 or math.abs(z - self.lastSentZ) > 0.02
-	local moving = x ~= 0 or z ~= 0 or self.lastSentX ~= 0 or self.lastSentZ ~= 0
-
-	if self.enabled then
-		self.sendAccumulator += dt
-		if self.sendAccumulator >= interval and (changed or moving or not self.sentZero) then
-			self.sendAccumulator = 0
-			self.lastSentX = x
-			self.lastSentZ = z
-			self.sentZero = x == 0 and z == 0
-			pcall(function()
-				self.remotes.Move:FireServer(x, z)
-			end)
-		end
-	else
-		self.sendAccumulator = 0
-		if not self.sentZero then
-			self.lastSentX = 0
-			self.lastSentZ = 0
-			self.sentZero = true
-			pcall(function()
-				self.remotes.Move:FireServer(0, 0)
-			end)
+		self.rmbDown = false
+		self.joystickTouch = nil
+		self.lookTouch = nil
+		self.joystickX = 0
+		self.joystickForward = 0
+		self.lookDX = 0
+		self.lookDY = 0
+		if self.hud then
+			self.hud:resetJoystick()
 		end
 	end
+end
+
+function InputController:consumeLookDelta(): (number, number)
+	local dx, dy = self.lookDX, self.lookDY
+	self.lookDX = 0
+	self.lookDY = 0
+	return dx, dy
+end
+
+-- Returns the world-space movement direction (dx, dz) relative to camera yaw.
+function InputController:readMove(yawDeg: number): (number, number)
+	if not self.enabled then
+		return 0, 0
+	end
+	local right, forward = 0, 0
+	local k = self.keys
+	if k[Enum.KeyCode.D] or k[Enum.KeyCode.Right] then
+		right += 1
+	end
+	if k[Enum.KeyCode.A] or k[Enum.KeyCode.Left] then
+		right -= 1
+	end
+	if k[Enum.KeyCode.W] or k[Enum.KeyCode.Up] then
+		forward += 1
+	end
+	if k[Enum.KeyCode.S] or k[Enum.KeyCode.Down] then
+		forward -= 1
+	end
+	right += self.joystickX
+	forward += self.joystickForward
+	if right == 0 and forward == 0 then
+		return 0, 0
+	end
+	local mag = math.sqrt(right * right + forward * forward)
+	if mag > 1 then
+		right /= mag
+		forward /= mag
+	end
+	return CameraMath.moveVector(right, forward, yawDeg)
+end
+
+function InputController:destroy()
+	for _, conn in ipairs(self.connections) do
+		conn:Disconnect()
+	end
+	self.connections = {}
 end
 
 return InputController

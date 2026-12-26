@@ -1,1161 +1,967 @@
--- BALL HUNT — responsive HUD, overlays, tips, mobile controls and markers.
--- Everything is native Roblox GUI created in code (no uploaded images).
+--!strict
+-- BALL HUNT — match HUD, queue card, result overlay and mobile controls
+-- (Reference B style). All icons come from the generated pixel-art SpriteData
+-- via SpriteFactory; no uploaded assets are used.
+--
+-- Layout is computed in relayout() from the live viewport size and adapted for
+-- landscape, portrait / narrow aspect ratios and GuiService safe insets.
 
 local GuiService = game:GetService("GuiService")
-local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("BallHunt")
+local Config = require(Shared.Config)
+local Theme = require(Shared.Theme)
+local SpriteFactory = require(script.Parent.SpriteKit.SpriteFactory)
 
 local Hud = {}
 Hud.__index = Hud
 
-local function tween(obj: Instance, seconds: number, props: { [string]: any }, style: Enum.EasingStyle?, dir: Enum.EasingDirection?): Tween
-	local info = TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out)
-	local t = TweenService:Create(obj, info, props)
-	t:Play()
-	return t
-end
+local NAVY = Color3.fromRGB(10, 20, 46)
+local NAVY_MID = Color3.fromRGB(18, 34, 72)
+local WHITE = Color3.fromRGB(255, 252, 243)
+local CREAM = Color3.fromRGB(255, 240, 208)
+local GOLD = Color3.fromRGB(255, 201, 64)
+local BLUE = Color3.fromRGB(44, 112, 255)
+local BLUE_LIGHT = Color3.fromRGB(104, 176, 255)
+local RED = Color3.fromRGB(240, 72, 70)
+local RED_LIGHT = Color3.fromRGB(255, 150, 140)
+local CYAN = Color3.fromRGB(82, 228, 255)
+local PINK = Color3.fromRGB(255, 130, 212)
+local LIME = Color3.fromRGB(150, 240, 120)
+local DIM = Color3.fromRGB(4, 8, 20)
 
-local function corner(parent: Instance, radius: number): UICorner
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
-	c.Parent = parent
-	return c
-end
-
-local function stroke(parent: Instance, color: Color3, thickness: number, transparency: number?): UIStroke
-	local s = Instance.new("UIStroke")
-	s.Color = color
-	s.Thickness = thickness
-	s.Transparency = transparency or 0
-	s.Parent = parent
-	return s
-end
-
-local function gradient(parent: Instance, keys: { [number]: Color3 }, rotation: number?): UIGradient
-	local color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, keys[0]),
-		ColorSequenceKeypoint.new(0.5, keys[5]),
-		ColorSequenceKeypoint.new(1, keys[10]),
-	})
-	local g = Instance.new("UIGradient")
-	g.Color = color
-	g.Rotation = rotation or 0
-	g.Parent = parent
-	return g
-end
-
-local function label(props: { [string]: any }): TextLabel
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.BorderSizePixel = 0
-	l.Text = ""
-	l.Font = Enum.Font.GothamBold
-	l.TextColor3 = Color3.new(1, 1, 1)
-	l.TextSize = 16
+local function new(className: string, props: { [string]: any }, parent: Instance?): any
+	local inst = Instance.new(className)
 	for k, v in pairs(props) do
 		if k ~= "Parent" then
-			(l :: any)[k] = v
+			(inst :: any)[k] = v
 		end
 	end
-	if props.Parent then
-		l.Parent = props.Parent
+	if parent then
+		inst.Parent = parent
 	end
-	return l
+	return inst
 end
 
-local function frame(props: { [string]: any }): Frame
-	local f = Instance.new("Frame")
-	f.BorderSizePixel = 0
-	f.BackgroundTransparency = 0
-	for k, v in pairs(props) do
-		if k ~= "Parent" then
-			(f :: any)[k] = v
-		end
-	end
-	if props.Parent then
-		f.Parent = props.Parent
-	end
-	return f
+local function addStroke(parent: Instance, color: Color3, thickness: number, transparency: number?): UIStroke
+	return new("UIStroke", {
+		Color = color,
+		Thickness = thickness,
+		Transparency = transparency or 0,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
+	}, parent)
 end
 
--- A tiny code-built paw mark (pad + four toes) used beside the wordmark.
-local function pawIcon(parent: Instance, size: number, color: Color3): Frame
-	local holder = Instance.new("Frame")
-	holder.Name = "PawIcon"
-	holder.BackgroundTransparency = 1
-	holder.Size = UDim2.fromOffset(size, size)
-	holder.Parent = parent
-	local function dot(name: string, x: number, y: number, w: number, h: number)
-		local d = Instance.new("Frame")
-		d.Name = name
-		d.BackgroundColor3 = color
-		d.BorderSizePixel = 0
-		d.AnchorPoint = Vector2.new(0.5, 0.5)
-		d.Position = UDim2.fromScale(x, y)
-		d.Size = UDim2.fromScale(w, h)
-		d.Parent = holder
-		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(1, 0)
-		c.Parent = d
-	end
-	dot("Pad", 0.5, 0.68, 0.52, 0.4)
-	dot("Toe1", 0.17, 0.34, 0.22, 0.26)
-	dot("Toe2", 0.39, 0.2, 0.22, 0.26)
-	dot("Toe3", 0.61, 0.2, 0.22, 0.26)
-	dot("Toe4", 0.83, 0.34, 0.22, 0.26)
-	return holder
+local function addCorner(parent: Instance, radius: number): UICorner
+	return new("UICorner", { CornerRadius = UDim.new(0, radius) }, parent)
 end
 
-local function formatClock(seconds: number): string
-	local s = math.max(0, math.ceil(seconds - 0.0001))
-	local m = math.floor(s / 60)
-	local sec = s % 60
-	return string.format("%d:%02d", m, sec)
-end
-
-local function teamUpper(team: string?): string
-	if team == "Blue" then
-		return "BLUE"
-	elseif team == "Red" then
-		return "RED"
-	end
-	return ""
-end
-
-function Hud.new(player: Player, config: any, theme: any)
-	local self = setmetatable({}, Hud)
-	self.player = player
-	self.config = config
-	self.theme = theme
-	self.localId = tostring(player.UserId)
-	self.snapshot = nil
-	self.assignment = { team = nil, spectating = true }
-	self.spectating = true
-	self.input = nil
-	self.touchMode = false
-	self.tweens = {}
-	self.lastCountdownNumber = nil
-	self.flashUntil = 0
-	self.flashText = nil
-	self.flashColor = nil
-	self.announceToken = 0
-	self.announceTweens = {}
-	self.shownScores = { Blue = -1, Red = -1 }
-	self.destroyed = false
-
-	local playerGui = player:WaitForChild("PlayerGui")
-
-	local topInset = 46
-	pcall(function()
-		local inset = GuiService:GetGuiInset()
-		if inset and inset.Y and inset.Y > 0 then
-			topInset = inset.Y
-		end
+local function getSafeInsets(): (number, number, number, number)
+	-- Returns top, bottom, left, right inset in pixels (best effort).
+	local ok, a, b = pcall(function()
+		return GuiService:GetGuiInset()
 	end)
-	topInset = math.max(topInset, 40)
+	if not ok then
+		return 0, 0, 0, 0
+	end
+	local top, bottom, left, right = 0, 0, 0, 0
+	if typeof(a) == "Vector2" then
+		top = a.Y
+		left = a.X
+	end
+	if typeof(b) == "Vector2" then
+		bottom = b.Y
+		right = b.X
+	end
+	return top, bottom, left, right
+end
 
-	-- ------------------------------------------------------------ screen gui --
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "BallHuntHUD"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.DisplayOrder = 10
-	gui.Parent = playerGui
-	self.gui = gui
-
-	local root = Instance.new("Frame")
-	root.Name = "Root"
-	root.Size = UDim2.fromScale(1, 1)
-	root.BackgroundTransparency = 1
-	root.Parent = gui
-	self.root = root
-
-	-- -------------------------------------------------------------- top HUD --
-	local top = Instance.new("Frame")
-	top.Name = "TopCluster"
-	top.AnchorPoint = Vector2.new(0.5, 0)
-	top.Position = UDim2.new(0.5, 0, 0, topInset + 6)
-	top.Size = UDim2.fromOffset(560, 150)
-	top.BackgroundTransparency = 1
-	top.Parent = root
-	self.topCluster = top
-	local topScale = Instance.new("UIScale")
-	topScale.Scale = 1
-	topScale.Parent = top
-	self.topScale = topScale
-
-	local bar = frame({
-		Name = "ScoreBar",
-		Position = UDim2.fromOffset(49, 0),
-		Size = UDim2.fromOffset(462, 92),
-		BackgroundColor3 = theme.Colors.Navy,
-		Parent = top,
-	})
-	corner(bar, 22)
-	gradient(bar, { [0] = theme.Colors.PanelNavy, [5] = theme.Colors.Navy, [10] = theme.Colors.DeepNavy }, 90)
-	stroke(bar, theme.Colors.Gold, 2.5, 0.15)
-
-	local blue = theme.Team.Blue
-	local red = theme.Team.Red
-
-	-- Blue pill + score (compact reference-style scoreboard).
-	local bluePill = frame({
-		Name = "BluePill",
-		Position = UDim2.fromOffset(10, 10),
-		Size = UDim2.fromOffset(140, 40),
-		BackgroundColor3 = blue.UI,
-		Parent = bar,
-	})
-	corner(bluePill, 20)
-	gradient(bluePill, { [0] = blue.Light, [5] = blue.Main, [10] = blue.UI }, 25)
-	stroke(bluePill, Color3.fromRGB(255, 255, 255), 1.5, 0.72)
-	label({
-		Name = "TeamName",
-		Text = "BLUE",
-		Font = theme.Fonts.Display,
-		TextSize = 24,
-		Size = UDim2.fromScale(1, 1),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = bluePill,
-	})
-	local blueScore = label({
-		Name = "Score",
-		Text = "0",
-		Font = theme.Fonts.Display,
-		TextSize = 46,
-		Position = UDim2.fromOffset(156, 0),
-		Size = UDim2.fromOffset(62, 58),
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Parent = bar,
-	})
-	local blueStroke = stroke(blueScore, theme.Colors.DeepNavy, 2.5, 0.25)
-	local blueScale = Instance.new("UIScale")
-	blueScale.Scale = 1
-	blueScale.Parent = blueScore
-	self.blueScore = blueScore
-	self.blueScoreScale = blueScale
-	self.blueStroke = blueStroke
-
-	-- Red pill + score.
-	local redPill = frame({
-		Name = "RedPill",
-		Position = UDim2.fromOffset(312, 10),
-		Size = UDim2.fromOffset(140, 40),
-		BackgroundColor3 = red.UI,
-		Parent = bar,
-	})
-	corner(redPill, 20)
-	gradient(redPill, { [0] = red.UI, [5] = red.Main, [10] = red.Light }, 25)
-	stroke(redPill, Color3.fromRGB(255, 255, 255), 1.5, 0.72)
-	label({
-		Name = "TeamName",
-		Text = "RED",
-		Font = theme.Fonts.Display,
-		TextSize = 24,
-		Size = UDim2.fromScale(1, 1),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = redPill,
-	})
-	local redScore = label({
-		Name = "Score",
-		Text = "0",
-		Font = theme.Fonts.Display,
-		TextSize = 46,
-		Position = UDim2.fromOffset(244, 0),
-		Size = UDim2.fromOffset(62, 58),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Parent = bar,
-	})
-	local redStroke = stroke(redScore, theme.Colors.DeepNavy, 2.5, 0.25)
-	local redScale = Instance.new("UIScale")
-	redScale.Scale = 1
-	redScale.Parent = redScore
-	self.redScore = redScore
-	self.redScoreScale = redScale
-	self.redStroke = redStroke
-
-	-- Centre paw divider between the scores.
-	local paw = pawIcon(bar, 24, theme.Colors.Gold)
-	paw.Position = UDim2.fromOffset(219, 17)
-
-	-- Second row: clock on the left, possession chip on the right.
-	self.timerLabel = label({
-		Name = "Timer",
-		Text = formatClock(config.Match.DurationSeconds),
-		Font = theme.Fonts.Display,
-		TextSize = 24,
-		Position = UDim2.fromOffset(86, 56),
-		Size = UDim2.fromOffset(130, 28),
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Parent = bar,
-	})
-	stroke(self.timerLabel, theme.Colors.DeepNavy, 2, 0.35)
-
-	local chip = frame({
-		Name = "PossessionChip",
-		Position = UDim2.fromOffset(226, 60),
-		Size = UDim2.fromOffset(150, 22),
-		BackgroundColor3 = Color3.fromRGB(62, 76, 104),
-		Parent = nil,
-	})
-	chip.Parent = bar
-	corner(chip, 11)
-	local chipStroke = stroke(chip, Color3.fromRGB(255, 255, 255), 1.5, 0.55)
-	self.possChip = chip
-	self.possChipStroke = chipStroke
-	self.possLabel = label({
-		Name = "PossessionLabel",
-		Text = "KICKOFF",
-		Font = theme.Fonts.Heading,
-		TextSize = 11,
-		Size = UDim2.fromScale(1, 1),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = chip,
-	})
-
-	-- Tip pill under the bar.
-	local tipPill = frame({
-		Name = "TipPill",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 100),
-		Size = UDim2.fromOffset(520, 32),
-		BackgroundColor3 = theme.Colors.Navy,
-		BackgroundTransparency = 0.18,
-		Parent = top,
-	})
-	corner(tipPill, 16)
-	local tipStroke = stroke(tipPill, theme.Colors.Gold, 1.5, 0.55)
-	self.tipPill = tipPill
-	self.tipStroke = tipStroke
-	self.tipLabel = label({
-		Name = "TipText",
-		Text = "GET READY",
-		Font = theme.Fonts.Bold,
-		TextSize = 15,
-		TextColor3 = theme.Colors.White,
-		Size = UDim2.fromScale(1, 1),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = tipPill,
-	})
-
-	-- Spectator banner (screen-space, not scaled with the bar).
-	local specBanner = frame({
-		Name = "SpectatorBanner",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, topInset + 146),
-		Size = UDim2.fromOffset(600, 46),
-		BackgroundColor3 = theme.Colors.Navy,
-		BackgroundTransparency = 0.06,
-		Visible = false,
-		Parent = root,
-	})
-	corner(specBanner, 23)
-	stroke(specBanner, theme.Colors.Gold, 2, 0.1)
-	label({
-		Name = "SpectatorText",
-		Text = "SPECTATING  •  TEAMS FULL  •  YOU'LL JOIN WHEN A SLOT OPENS",
-		Font = theme.Fonts.Heading,
-		TextSize = 15,
-		TextColor3 = theme.Colors.Gold,
-		Size = UDim2.fromScale(1, 1),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = specBanner,
-	})
-	self.spectatorBanner = specBanner
-
-	-- ------------------------------------------------------- result panel -----
-	local result = frame({
-		Name = "ResultPanel",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.68, 0),
-		Size = UDim2.fromOffset(480, 98),
-		BackgroundColor3 = theme.Colors.PanelNavy,
-		Visible = false,
-		Parent = root,
-	})
-	corner(result, 24)
-	gradient(result, { [0] = theme.Colors.PanelNavy, [5] = theme.Colors.Navy, [10] = theme.Colors.DeepNavy }, 90)
-	stroke(result, theme.Colors.Gold, 2.5, 0.05)
-	label({
-		Name = "ResultTitle",
-		Text = "FULL TIME",
-		Font = theme.Fonts.Heading,
-		TextSize = 13,
-		TextColor3 = theme.Colors.Gold,
-		Position = UDim2.fromOffset(0, 8),
-		Size = UDim2.new(1, 0, 0, 16),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = result,
-	})
-	self.resultScore = label({
-		Name = "ResultScore",
-		Text = "BLUE 0  –  0 RED",
-		Font = theme.Fonts.Display,
-		TextSize = 36,
-		Position = UDim2.fromOffset(0, 25),
-		Size = UDim2.new(1, 0, 0, 42),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = result,
-	})
-	self.resultNext = label({
-		Name = "ResultNext",
-		Text = "NEXT MATCH SOON",
-		Font = theme.Fonts.Bold,
-		TextSize = 13,
-		TextColor3 = theme.Colors.Cream,
-		Position = UDim2.fromOffset(0, 69),
-		Size = UDim2.new(1, 0, 0, 18),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = result,
-	})
-	local resultScale = Instance.new("UIScale")
-	resultScale.Scale = 1
-	resultScale.Parent = result
-	self.resultPanel = result
-	self.resultScale = resultScale
-
-	-- ---------------------------------------------------------- vanish text ---
-	local announce = Instance.new("Frame")
-	announce.Name = "Announce"
-	announce.AnchorPoint = Vector2.new(0.5, 0.5)
-	announce.Position = UDim2.new(0.5, 0, 0.58, 0)
-	announce.Size = UDim2.fromOffset(900, 220)
-	announce.BackgroundTransparency = 1
-	announce.Visible = false
-	announce.Parent = root
-	local announceScale = Instance.new("UIScale")
-	announceScale.Scale = 1
-	announceScale.Parent = announce
-	self.announceBox = announce
-	self.announceScale = announceScale
-	self.announceMain = label({
-		Name = "Main",
+-- Circular glossy action button with a text label and a small key caption.
+local function makeActionButton(parent: Instance, text: string, caption: string, c1: Color3, c2: Color3, c3: Color3): TextButton
+	local btn = new("TextButton", {
+		Name = "Btn_" .. text,
 		Text = "",
-		Font = theme.Fonts.Display,
-		TextSize = 112,
-		Position = UDim2.fromOffset(0, 0),
-		Size = UDim2.fromOffset(900, 150),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextTransparency = 1,
-		Parent = announce,
-	})
-	self.announceMainStroke = stroke(self.announceMain, theme.Colors.DeepNavy, 8, 0.05)
-	self.announceSub = label({
-		Name = "Sub",
-		Text = "",
-		Font = theme.Fonts.Heading,
-		TextSize = 24,
-		TextColor3 = theme.Colors.Gold,
-		Position = UDim2.fromOffset(0, 148),
-		Size = UDim2.fromOffset(900, 48),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextTransparency = 1,
-		Parent = announce,
-	})
-	self.announceSubStroke = stroke(self.announceSub, theme.Colors.DeepNavy, 3.5, 0.15)
-
-	-- -------------------------------------------------- mobile Pass button ----
-	local passBtn = frame({
-		Name = "PassButton",
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -24, 1, -26),
-		Size = UDim2.fromOffset(120, 120),
-		BackgroundColor3 = theme.Colors.Navy,
-		Visible = true,
-		Parent = root,
-	})
-	corner(passBtn, 60)
-	gradient(passBtn, { [0] = theme.Colors.PanelNavy, [5] = theme.Colors.Navy, [10] = theme.Colors.DeepNavy }, 90)
-	stroke(passBtn, theme.Colors.Lime, 4.5, 0.02)
-	local passScale = Instance.new("UIScale")
-	passScale.Scale = 1
-	passScale.Parent = passBtn
-	self.passBtn = passBtn
-	self.passScale = passScale
-
-	local passRing = frame({
-		Name = "PassRing",
+		AutoButtonColor = false,
+		BorderSizePixel = 0,
+		BackgroundColor3 = c2,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(102, 102),
-		BackgroundTransparency = 1,
-		Parent = passBtn,
-		ZIndex = 2,
-	})
-	corner(passRing, 51)
-	stroke(passRing, theme.Colors.Lime, 2.5, 0.3)
-
-	local passCool = frame({
-		Name = "PassCooldown",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = theme.Colors.DeepNavy,
-		BackgroundTransparency = 0.32,
-		Parent = passBtn,
-		ZIndex = 3,
-		Visible = false,
-	})
-	corner(passCool, 60)
-	local passCoolScale = Instance.new("UIScale")
-	passCoolScale.Scale = 1
-	passCoolScale.Parent = passCool
-	self.passCool = passCool
-	self.passCoolScale = passCoolScale
-
-	label({
-		Name = "PassText",
-		Text = "PASS",
-		Font = theme.Fonts.Display,
-		TextSize = 32,
-		Position = UDim2.fromOffset(0, 22),
-		Size = UDim2.new(1, 0, 0, 40),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = passBtn,
-		ZIndex = 5,
-	})
-	stroke((passBtn:FindFirstChild("PassText") :: TextLabel), theme.Colors.DeepNavy, 2.5, 0.15)
-	self.passHint = label({
-		Name = "PassHint",
-		Text = "SPACE",
-		Font = theme.Fonts.Heading,
-		TextSize = 12,
-		TextColor3 = theme.Colors.Lime,
-		Position = UDim2.fromOffset(0, 66),
-		Size = UDim2.new(1, 0, 0, 20),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = passBtn,
-		ZIndex = 5,
-	})
-	self.passHintStroke = stroke(self.passHint, theme.Colors.DeepNavy, 1.5, 0.3)
-
-	local passDim = frame({
-		Name = "PassDim",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = theme.Colors.DeepNavy,
-		BackgroundTransparency = 0.45,
-		Parent = passBtn,
-		ZIndex = 6,
-		Visible = false,
-	})
-	corner(passDim, 60)
-	self.passDim = passDim
-
-	local passHit = Instance.new("TextButton")
-	passHit.Name = "PassHit"
-	passHit.Text = ""
-	passHit.AutoButtonColor = false
-	passHit.BackgroundTransparency = 1
-	passHit.Size = UDim2.fromScale(1, 1)
-	passHit.ZIndex = 8
-	passHit.Active = true
-	passHit.Parent = passBtn
-	passHit.Activated:Connect(function()
-		self:onPassPressed()
-	end)
-	passHit.MouseButton1Down:Connect(function()
-		tween(passScale, 0.07, { Scale = 0.9 })
-	end)
-	passHit.MouseButton1Up:Connect(function()
-		tween(passScale, 0.14, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-	end)
-	self.passHit = passHit
-
-	-- ---------------------------------------------------------- joystick ------
-	local joyBase = frame({
-		Name = "JoystickBase",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0, 118, 1, -34),
-		Size = UDim2.fromOffset(156, 156),
-		BackgroundColor3 = theme.Colors.Navy,
-		BackgroundTransparency = 0.58,
-		Visible = false,
-		Parent = root,
-		ZIndex = 2,
-	})
-	corner(joyBase, 78)
-	local joyBaseStroke = stroke(joyBase, Color3.fromRGB(255, 255, 255), 3, 0.35)
-	self.joyBase = joyBase
-	self.joyBaseStroke = joyBaseStroke
-	local joyInner = frame({
-		Name = "Inner",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(104, 104),
-		BackgroundTransparency = 1,
-		Parent = joyBase,
-	})
-	corner(joyInner, 52)
-	stroke(joyInner, theme.Colors.Gold, 1.5, 0.6)
-	local joyKnob = frame({
-		Name = "JoystickKnob",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(66, 66),
+	}, parent)
+	addCorner(btn, 999)
+	new("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, c1),
+			ColorSequenceKeypoint.new(0.5, c2),
+			ColorSequenceKeypoint.new(1, c3),
+		}),
+		Rotation = 90,
+	}, btn)
+	addStroke(btn, Color3.fromRGB(8, 18, 52), 4)
+	local gloss = new("Frame", {
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		Parent = joyBase,
-		ZIndex = 3,
-	})
-	corner(joyKnob, 33)
-	gradient(joyKnob, {
-		[0] = Color3.fromRGB(255, 255, 255),
-		[5] = Color3.fromRGB(226, 238, 255),
-		[10] = Color3.fromRGB(150, 190, 255),
-	}, 55)
-	stroke(joyKnob, theme.Colors.Navy, 3, 0)
-	self.joyKnob = joyKnob
-
-	-- ----------------------------------------------------------- PC hint ------
-	local pcHint = frame({
-		Name = "PcHint",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 26, 1, -22),
-		Size = UDim2.fromOffset(470, 28),
+		BackgroundTransparency = 0.8,
+		BorderSizePixel = 0,
+		Position = UDim2.fromScale(0.12, 0.07),
+		Size = UDim2.fromScale(0.76, 0.3),
+	}, btn)
+	addCorner(gloss, 999)
+	local label = new("TextLabel", {
+		Name = "Label",
 		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0, 0.1),
+		Size = UDim2.fromScale(1, 0.62),
+		Font = Theme.Fonts.Display,
+		Text = text,
+		TextColor3 = WHITE,
+		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+	}, btn)
+	addStroke(label, Color3.fromRGB(8, 22, 60), 3)
+	local cap = new("TextLabel", {
+		Name = "Caption",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0, 0.68),
+		Size = UDim2.fromScale(1, 0.24),
+		Font = Theme.Fonts.Bold,
+		Text = caption,
+		TextColor3 = Color3.fromRGB(236, 242, 255),
+		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, btn)
+	return btn
+end
+
+function Hud.new(callbacks: { [string]: any }?)
+	local self = setmetatable({}, Hud)
+	self.callbacks = callbacks or {}
+	self.touchMode = false
+	self.phase = "menu"
+	self.destroyed = false
+	self.resultShownAt = nil
+	self.resultSeconds = Config.Matchmaking.ResultSeconds
+	self.toastToken = 0
+	self.announceUntil = 0
+	self.joystickDefault = Vector2.new(120, 500)
+	self.matchPayload = nil
+
+	self.gui = new("ScreenGui", {
+		Name = "BallHuntHud",
+		IgnoreGuiInset = true,
+		ResetOnSpawn = false,
+		DisplayOrder = 15,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	}, game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"))
+
+	self.root = new("Frame", {
+		Name = "Root",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+	}, self.gui)
+
+	-- ------------------------------------------------------- scoreboard -----
+	self.matchGroup = new("Frame", {
+		Name = "MatchGroup",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
 		Visible = false,
-		Parent = root,
-	})
-	local hint = label({
-		Name = "PcHintText",
-		Text = "WASD / ARROWS  MOVE      SPACE  PASS",
-		Font = theme.Fonts.Heading,
-		TextSize = 14,
-		TextColor3 = theme.Colors.White,
+	}, self.root)
+
+	self.topBar = new("Frame", {
+		Name = "Scoreboard",
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundColor3 = NAVY,
+		BackgroundTransparency = 0.08,
+		BorderSizePixel = 0,
+	}, self.matchGroup)
+	addCorner(self.topBar, 26)
+	addStroke(self.topBar, Color3.fromRGB(255, 232, 168), 3)
+	local topGrad = new("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(22, 42, 92)),
+			ColorSequenceKeypoint.new(0.5, NAVY),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(22, 42, 92)),
+		}),
+		Rotation = 90,
+	}, self.topBar)
+	topGrad.Transparency = NumberSequence.new(0.05)
+
+	self.blueFace = SpriteFactory.newImageLabel({ kind = "icon", key = "cat_face_blue", name = "BlueFace", parent = self.topBar, fallbackColor = BLUE })
+	self.blueFace.ScaleType = Enum.ScaleType.Fit
+	self.blueScore = new("TextLabel", {
+		Name = "BlueScore",
+		BackgroundTransparency = 1,
+		Font = Theme.Fonts.Display,
+		Text = "0",
+		TextColor3 = WHITE,
+		TextStrokeColor3 = Color3.fromRGB(8, 20, 60),
+		TextStrokeTransparency = 0.2,
+	}, self.topBar)
+	self.midGroup = new("Frame", { Name = "Mid", BackgroundTransparency = 1 }, self.topBar)
+	self.modeLabel = new("TextLabel", {
+		Name = "Mode",
+		BackgroundTransparency = 1,
+		Font = Theme.Fonts.Bold,
+		Text = "3v3",
+		TextColor3 = GOLD,
+	}, self.midGroup)
+	self.timerLabel = new("TextLabel", {
+		Name = "Timer",
+		BackgroundTransparency = 1,
+		Font = Theme.Fonts.Display,
+		Text = "2:00",
+		TextColor3 = WHITE,
+		TextStrokeColor3 = Color3.fromRGB(8, 20, 60),
+		TextStrokeTransparency = 0.2,
+	}, self.midGroup)
+	self.redScore = new("TextLabel", {
+		Name = "RedScore",
+		BackgroundTransparency = 1,
+		Font = Theme.Fonts.Display,
+		Text = "0",
+		TextColor3 = WHITE,
+		TextStrokeColor3 = Color3.fromRGB(8, 20, 60),
+		TextStrokeTransparency = 0.2,
+	}, self.topBar)
+	self.redFace = SpriteFactory.newImageLabel({ kind = "icon", key = "cat_face_red", name = "RedFace", parent = self.topBar, fallbackColor = RED })
+	self.redFace.ScaleType = Enum.ScaleType.Fit
+	self.bluePip = SpriteFactory.newImageLabel({ kind = "icon", key = "ball", name = "BluePip", parent = self.topBar, fallbackColor = GOLD, fallbackText = "o" })
+	self.bluePip.ScaleType = Enum.ScaleType.Fit
+	self.bluePip.Visible = false
+	self.redPip = SpriteFactory.newImageLabel({ kind = "icon", key = "ball", name = "RedPip", parent = self.topBar, fallbackColor = GOLD, fallbackText = "o" })
+	self.redPip.ScaleType = Enum.ScaleType.Fit
+	self.redPip.Visible = false
+
+	-- ------------------------------------------------------- announce -------
+	self.announceLabel = new("TextLabel", {
+		Name = "Announce",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Font = Theme.Fonts.Display,
+		Text = "",
+		TextColor3 = GOLD,
+		TextStrokeColor3 = Color3.fromRGB(8, 18, 48),
+		TextStrokeTransparency = 0,
+		Visible = false,
+		ZIndex = 5,
+	}, self.root)
+	addStroke(self.announceLabel, Color3.fromRGB(8, 18, 48), 6)
+
+	-- ---------------------------------------------------------- hints -------
+	self.hintBar = new("Frame", {
+		Name = "PcHints",
+		AnchorPoint = Vector2.new(0, 1),
+		BackgroundColor3 = NAVY,
+		BackgroundTransparency = 0.25,
+		BorderSizePixel = 0,
+		Visible = false,
+	}, self.root)
+	addCorner(self.hintBar, 18)
+	addStroke(self.hintBar, Color3.fromRGB(120, 160, 240), 1.5, 0.4)
+	self.hintText = new("TextLabel", {
+		Name = "Text",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Font = Theme.Fonts.Bold,
+		Text = "WASD move  ·  Space Pass  ·  E Kick  ·  Right-drag camera",
+		TextColor3 = Color3.fromRGB(228, 238, 255),
+		TextScaled = true,
+	}, self.hintBar)
+
+	self.zoneHint = new("Frame", {
+		Name = "ZoneHint",
+		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundColor3 = NAVY,
+		BackgroundTransparency = 0.15,
+		BorderSizePixel = 0,
+		Visible = false,
+	}, self.root)
+	addCorner(self.zoneHint, 22)
+	addStroke(self.zoneHint, CYAN, 2, 0.2)
+	self.zoneHintText = new("TextLabel", {
+		Name = "Text",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Font = Theme.Fonts.Bold,
+		Text = "",
+		TextColor3 = CREAM,
+		TextScaled = true,
+	}, self.zoneHint)
+
+	-- ---------------------------------------------------------- toast -------
+	self.toast = new("Frame", {
+		Name = "Toast",
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundColor3 = Color3.fromRGB(14, 28, 62),
+		BackgroundTransparency = 0.06,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 8,
+	}, self.root)
+	addCorner(self.toast, 20)
+	addStroke(self.toast, GOLD, 2.5, 0.1)
+	self.toastText = new("TextLabel", {
+		Name = "Text",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -28, 1, 0),
+		Position = UDim2.fromOffset(14, 0),
+		Font = Theme.Fonts.Bold,
+		Text = "",
+		TextColor3 = WHITE,
+		TextScaled = true,
+	}, self.toast)
+
+	-- ------------------------------------------------------- queue card -----
+	self.queueCard = new("Frame", {
+		Name = "QueueCard",
+		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundColor3 = NAVY,
+		BackgroundTransparency = 0.06,
+		BorderSizePixel = 0,
+		Visible = false,
+	}, self.root)
+	addCorner(self.queueCard, 24)
+	addStroke(self.queueCard, CYAN, 3, 0.1)
+	self.queueTitle = new("TextLabel", {
+		Name = "Title",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(26, 14),
+		Font = Theme.Fonts.Display,
+		Text = "SEARCHING FOR 3v3",
+		TextColor3 = GOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Size = UDim2.fromScale(1, 1),
-		Parent = pcHint,
-	})
-	stroke(hint, theme.Colors.DeepNavy, 2.5, 0.1)
-	self.pcHint = pcHint
-
-	-- ------------------------------------------------------ world markers -----
-	local worldGui = Instance.new("ScreenGui")
-	worldGui.Name = "BallHuntWorldMarkers"
-	worldGui.ResetOnSpawn = false
-	worldGui.IgnoreGuiInset = true
-	worldGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	worldGui.DisplayOrder = 5
-	worldGui.Parent = playerGui
-	self.worldGui = worldGui
-
-	local ballMarker = frame({
-		Name = "BallMarker",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Size = UDim2.fromOffset(54, 20),
-		BackgroundColor3 = theme.Colors.Gold,
-		Visible = false,
-		Parent = worldGui,
-	})
-	corner(ballMarker, 10)
-	stroke(ballMarker, theme.Colors.Navy, 2, 0)
-	label({
-		Text = "BALL",
-		Font = theme.Fonts.Heading,
-		TextSize = 11,
-		TextColor3 = theme.Colors.DeepNavy,
-		Size = UDim2.fromScale(1, 1),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = ballMarker,
-	})
-	self.ballMarker = ballMarker
-
-	local youMarker = frame({
-		Name = "YouMarker",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Size = UDim2.fromOffset(50, 22),
-		BackgroundColor3 = theme.Colors.Lime,
-		Visible = false,
-		Parent = worldGui,
-	})
-	corner(youMarker, 11)
-	stroke(youMarker, theme.Colors.DeepNavy, 2, 0)
-	label({
-		Text = "YOU",
-		Font = theme.Fonts.Heading,
-		TextSize = 12,
-		TextColor3 = theme.Colors.DeepNavy,
-		Size = UDim2.fromScale(1, 1),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = youMarker,
-	})
-	self.youMarker = youMarker
-
-	-- ------------------------------------------------------- connections ------
-	self.renderConn = RunService.RenderStepped:Connect(function()
-		self:onRender()
+	}, self.queueCard)
+	self.queueStatus = new("TextLabel", {
+		Name = "Status",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(26, 62),
+		Font = Theme.Fonts.Bold,
+		Text = "Players 1 / 6",
+		TextColor3 = WHITE,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, self.queueCard)
+	self.queueSub = new("TextLabel", {
+		Name = "Sub",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(26, 96),
+		Font = Theme.Fonts.Body,
+		Text = "Bots fill empty slots after 8s and are labelled [BOT]",
+		TextColor3 = Color3.fromRGB(190, 208, 240),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, self.queueCard)
+	self.queueLeaveButton = new("TextButton", {
+		Name = "LeaveQueue",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -24, 0.5, 0),
+		BackgroundColor3 = Color3.fromRGB(196, 46, 52),
+		AutoButtonColor = false,
+		Text = "LEAVE QUEUE",
+		Font = Theme.Fonts.Bold,
+		TextColor3 = WHITE,
+		TextScaled = true,
+		BorderSizePixel = 0,
+	}, self.queueCard)
+	addCorner(self.queueLeaveButton, 18)
+	addStroke(self.queueLeaveButton, Color3.fromRGB(90, 16, 22), 3)
+	self.queueLeaveButton.Activated:Connect(function()
+		if self.callbacks.onQueueLeave then
+			self.callbacks.onQueueLeave()
+		end
 	end)
 
-	do
-		local cam = workspace.CurrentCamera
-		if cam then
-			self.viewportConn = cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-				self:relayout()
-			end)
-		end
-	end
+	-- --------------------------------------------------------- joystick -----
+	self.joystick = new("Frame", {
+		Name = "Joystick",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(150, 150),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.82,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 4,
+	}, self.root)
+	addCorner(self.joystick, 999)
+	self.joystickRing = new("Frame", {
+		Name = "Ring",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.94, 0.94),
+		BackgroundTransparency = 1,
+	}, self.joystick)
+	addCorner(self.joystickRing, 999)
+	addStroke(self.joystickRing, Color3.fromRGB(255, 255, 255), 3, 0.35)
+	self.joystickKnob = new("Frame", {
+		Name = "Knob",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.44, 0.44),
+		BackgroundColor3 = Color3.fromRGB(96, 176, 255),
+		BorderSizePixel = 0,
+	}, self.joystick)
+	addCorner(self.joystickKnob, 999)
+	addStroke(self.joystickKnob, WHITE, 3, 0.15)
+	new("Frame", {
+		Name = "Shine",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.32),
+		Size = UDim2.fromScale(0.5, 0.3),
+		BackgroundColor3 = WHITE,
+		BackgroundTransparency = 0.72,
+		BorderSizePixel = 0,
+	}, self.joystickKnob)
+	addCorner(self.joystickKnob, 999)
 
+	-- --------------------------------------------------- action buttons -----
+	self.passButton = makeActionButton(self.root, "PASS", "SPACE", BLUE_LIGHT, BLUE, Color3.fromRGB(18, 62, 176))
+	self.passButton.Visible = false
+	self.kickButton = makeActionButton(self.root, "KICK", "E", Color3.fromRGB(255, 168, 110), Color3.fromRGB(238, 80, 84), Color3.fromRGB(172, 32, 56))
+	self.kickButton.Visible = false
+	self.passButton.Activated:Connect(function()
+		if self.callbacks.onPass then
+			self.callbacks.onPass()
+		end
+	end)
+	self.kickButton.Activated:Connect(function()
+		if self.callbacks.onKick then
+			self.callbacks.onKick()
+		end
+	end)
+
+	-- ----------------------------------------------------- result overlay ---
+	self.resultOverlay = new("Frame", {
+		Name = "ResultOverlay",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = DIM,
+		BackgroundTransparency = 0.42,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 10,
+	}, self.root)
+	self.resultOverlay.Active = true
+	self.resultPanel = new("Frame", {
+		Name = "Panel",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		BackgroundColor3 = NAVY_MID,
+		BorderSizePixel = 0,
+		ZIndex = 11,
+	}, self.resultOverlay)
+	addCorner(self.resultPanel, 30)
+	addStroke(self.resultPanel, GOLD, 4, 0.05)
+	new("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(28, 52, 112)),
+			ColorSequenceKeypoint.new(0.55, NAVY_MID),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(14, 26, 60)),
+		}),
+		Rotation = 90,
+	}, self.resultPanel)
+	self.resultTitle = new("TextLabel", {
+		Name = "Title",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 26),
+		Font = Theme.Fonts.Display,
+		Text = "BLUE TEAM WINS!",
+		TextColor3 = GOLD,
+		TextScaled = true,
+	}, self.resultPanel)
+	addStroke(self.resultTitle, Color3.fromRGB(8, 18, 48), 4)
+	self.resultBlueFace = SpriteFactory.newImageLabel({ kind = "icon", key = "cat_face_blue", name = "BlueFace", parent = self.resultPanel, fallbackColor = BLUE })
+	self.resultBlueFace.ScaleType = Enum.ScaleType.Fit
+	self.resultRedFace = SpriteFactory.newImageLabel({ kind = "icon", key = "cat_face_red", name = "RedFace", parent = self.resultPanel, fallbackColor = RED })
+	self.resultRedFace.ScaleType = Enum.ScaleType.Fit
+	self.resultBlueScore = new("TextLabel", {
+		Name = "BlueScore",
+		BackgroundTransparency = 1,
+		Font = Theme.Fonts.Display,
+		Text = "0",
+		TextColor3 = Color3.fromRGB(140, 196, 255),
+		TextStrokeColor3 = Color3.fromRGB(8, 20, 60),
+		TextStrokeTransparency = 0.1,
+	}, self.resultPanel)
+	self.resultRedScore = new("TextLabel", {
+		Name = "RedScore",
+		BackgroundTransparency = 1,
+		Font = Theme.Fonts.Display,
+		Text = "0",
+		TextColor3 = Color3.fromRGB(255, 160, 150),
+		TextStrokeColor3 = Color3.fromRGB(8, 20, 60),
+		TextStrokeTransparency = 0.1,
+	}, self.resultPanel)
+	self.resultReason = new("TextLabel", {
+		Name = "Reason",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Font = Theme.Fonts.Bold,
+		Text = "",
+		TextColor3 = Color3.fromRGB(214, 226, 250),
+		TextScaled = true,
+	}, self.resultPanel)
+	self.resultCountdown = new("TextLabel", {
+		Name = "Countdown",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Font = Theme.Fonts.Bold,
+		Text = "",
+		TextColor3 = Color3.fromRGB(190, 208, 240),
+		TextScaled = true,
+	}, self.resultPanel)
+	self.resultButton = new("TextButton", {
+		Name = "BackToLobby",
+		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundColor3 = BLUE,
+		AutoButtonColor = false,
+		Text = "BACK TO LOBBY",
+		Font = Theme.Fonts.Display,
+		TextColor3 = WHITE,
+		TextScaled = true,
+		BorderSizePixel = 0,
+	}, self.resultPanel)
+	addCorner(self.resultButton, 24)
+	addStroke(self.resultButton, Color3.fromRGB(8, 26, 84), 4)
+	new("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, BLUE_LIGHT),
+			ColorSequenceKeypoint.new(0.5, BLUE),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 62, 176)),
+		}),
+		Rotation = 90,
+	}, self.resultButton)
+	self.resultButton.Activated:Connect(function()
+		if self.callbacks.onLeaveMatch then
+			self.callbacks.onLeaveMatch()
+		end
+	end)
+
+	self._viewportConn = workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		self:relayout()
+	end)
 	self:relayout()
-	self:updateTip()
 	return self
 end
 
--- ----------------------------------------------------------------- layout ----
+-- --------------------------------------------------------------- layout -----
 
 function Hud:relayout()
 	if self.destroyed then
 		return
 	end
 	local cam = workspace.CurrentCamera
-	local vp = if cam then cam.ViewportSize else Vector2.new(1280, 720)
-	if vp.X < 1 or vp.Y < 1 then
-		return
-	end
-	local s = math.clamp((vp.X - 14) / 560, 0.52, 1.04)
-	-- On very short landscape screens keep some vertical room for gameplay.
-	s = math.min(s, math.max(0.5, vp.Y / 520))
-	self.topScale.Scale = s
-	local ps = math.clamp(math.min(vp.X / 860, vp.Y / 560), 0.7, 1.05)
-	self.passScale.Scale = ps
-	self.resultScale.Scale = math.clamp((vp.X - 24) / 520, 0.62, 1)
-	self.markerScale = math.clamp(vp.X / 1000, 0.8, 1.1)
-end
-
-function Hud:bindInput(input: any)
-	self.input = input
-	self.touchMode = input.touchMode == true
-	self.passHint.Text = if self.touchMode then "TAP" else "SPACE"
-	if self.touchMode then
-		self.joyBase.Visible = not self.spectating
-		self.pcHint.Visible = false
-	else
-		self.joyBase.Visible = false
-		self.pcHint.Visible = not self.spectating
-	end
-	input:setActive(not self.spectating, not self.spectating)
-	self:updateTip()
-end
-
--- ------------------------------------------------------------- assignment ----
-
-function Hud:setAssignment(payload: any)
-	payload = payload or {}
-	self.assignment = payload
-	local spectating = payload.spectating == true or payload.team == nil
-	self.spectating = spectating
-	self.spectatorBanner.Visible = spectating
-	self.passBtn.Visible = not spectating
-	self.passDim.Visible = false
-	if self.touchMode and self.input then
-		self.joyBase.Visible = not spectating
-		self.pcHint.Visible = false
-	elseif self.input then
-		self.pcHint.Visible = not spectating
-	end
-	if self.input then
-		self.input:setActive(not spectating, not spectating)
-	end
-	if spectating then
-		self.youMarker.Visible = false
-	end
-	self:updateTip()
-end
-
--- --------------------------------------------------------------- snapshot ----
-
-function Hud:popScore(team: string?)
-	if team == "Blue" then
-		self.blueScoreScale.Scale = 1.45
-		tween(self.blueScoreScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-	elseif team == "Red" then
-		self.redScoreScale.Scale = 1.45
-		tween(self.redScoreScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-	end
-end
-
-function Hud:setScores(scores: any, popTeam: string?)
-	if not scores then
-		return
-	end
-	local blueChanged = scores.Blue ~= self.shownScores.Blue
-	local redChanged = scores.Red ~= self.shownScores.Red
-	if not blueChanged and not redChanged then
-		return
-	end
-	self.shownScores = { Blue = scores.Blue, Red = scores.Red }
-	self.blueScore.Text = tostring(scores.Blue)
-	self.redScore.Text = tostring(scores.Red)
-	if popTeam then
-		self:popScore(popTeam)
-	elseif blueChanged and scores.Blue > 0 then
-		self:popScore("Blue")
-	elseif redChanged and scores.Red > 0 then
-		self:popScore("Red")
-	end
-end
-
-function Hud:updatePossession(snap: any)
-	local chip = self.possChip
-	local text = "LOOSE BALL"
-	local bg = Color3.fromRGB(62, 76, 104)
-	local team: string? = nil
-
-	if snap.phase == "Countdown" then
-		team = snap.kickoffTeam
-		text = teamUpper(team) .. " KICKOFF"
-	elseif snap.phase == "GoalPause" then
-		team = snap.lastScorer
-		text = "GOAL!"
-	elseif snap.phase == "MatchOver" then
-		text = "FULL TIME"
-	else
-		local ball = snap.ball
-		if ball.carrierId ~= nil and ball.team then
-			team = ball.team
-			text = teamUpper(team) .. " BALL"
-		elseif ball.inFlight and ball.flightTeam then
-			team = ball.flightTeam
-			text = teamUpper(team) .. " PASS"
+	local vw, vh = 1280, 720
+	if cam then
+		local vs = cam.ViewportSize
+		if vs.X > 0 and vs.Y > 0 then
+			vw, vh = vs.X, vs.Y
 		end
 	end
+	local safeTop, safeBottom, safeLeft, safeRight = getSafeInsets()
+	local s = math.clamp(math.min(vw, vh) / 720, 0.62, 1.2)
+	local portrait = vh > vw * 1.05
 
-	if team and self.theme.Team[team] then
-		bg = self.theme.Team[team].UI
+	-- Scoreboard ----
+	local barW = math.clamp(vw * 0.56, 380 * s, 720)
+	if portrait then
+		barW = math.min(vw - 24, 600)
+	end
+	local barH = 78 * s
+	self.topBar.Size = UDim2.fromOffset(barW, barH)
+	self.topBar.Position = UDim2.new(0.5, 0, 0, 10 + safeTop)
+	local face = 64 * s
+	self.blueFace.Size = UDim2.fromOffset(face, face)
+	self.blueFace.Position = UDim2.fromOffset(10 * s, (barH - face) * 0.5)
+	self.redFace.Size = UDim2.fromOffset(face, face)
+	self.redFace.AnchorPoint = Vector2.new(1, 0)
+	self.redFace.Position = UDim2.new(1, -10 * s, 0, (barH - face) * 0.5)
+	local scoreW = 78 * s
+	self.blueScore.Size = UDim2.fromOffset(scoreW, barH)
+	self.blueScore.Position = UDim2.fromOffset(10 * s + face, 0)
+	self.blueScore.TextSize = 50 * s
+	self.redScore.Size = UDim2.fromOffset(scoreW, barH)
+	self.redScore.AnchorPoint = Vector2.new(1, 0)
+	self.redScore.Position = UDim2.new(1, -(10 * s + face), 0, 0)
+	self.redScore.TextSize = 50 * s
+	local pipW = 34 * s
+	self.bluePip.Size = UDim2.fromOffset(pipW, pipW * 0.85)
+	self.bluePip.AnchorPoint = Vector2.new(1, 0.5)
+	self.bluePip.Position = UDim2.new(0, 10 * s + face + scoreW + 4 * s + pipW, 0.5, 0)
+	self.bluePip.Visible = false
+	self.redPip.Size = UDim2.fromOffset(pipW, pipW * 0.85)
+	self.redPip.AnchorPoint = Vector2.new(0, 0.5)
+	self.redPip.Position = UDim2.new(1, -(10 * s + face + scoreW + 4 * s + pipW), 0.5, 0)
+	self.redPip.Visible = false
+	local midW = barW - (10 * s + face + scoreW + pipW) * 2 - 12 * s
+	self.midGroup.AnchorPoint = Vector2.new(0.5, 0)
+	self.midGroup.Position = UDim2.new(0.5, 0, 0, 0)
+	self.midGroup.Size = UDim2.fromOffset(math.max(60, midW), barH)
+	self.modeLabel.Position = UDim2.fromOffset(0, 8 * s)
+	self.modeLabel.Size = UDim2.fromOffset(self.midGroup.Size.X.Offset, 22 * s)
+	self.modeLabel.TextSize = 18 * s
+	self.timerLabel.Position = UDim2.fromOffset(0, 28 * s)
+	self.timerLabel.Size = UDim2.fromOffset(self.midGroup.Size.X.Offset, barH - 34 * s)
+	self.timerLabel.TextSize = 42 * s
+
+	-- Announce ----
+	self.announceLabel.Position = UDim2.new(0.5, 0, 0.36, 0)
+	self.announceLabel.Size = UDim2.fromOffset(math.min(vw - 40, 560 * s), 130 * s)
+	self.announceLabel.TextSize = 104 * s
+
+	-- PC hint bar ----
+	local hintW = math.clamp(vw * 0.54, 380, 620)
+	self.hintBar.Size = UDim2.fromOffset(hintW, 34 * s)
+	self.hintBar.Position = UDim2.new(0, 16 + safeLeft, 1, -14 - safeBottom)
+	self.hintText.TextSize = 16 * s
+
+	-- Zone hint ----
+	self.zoneHint.Size = UDim2.fromOffset(math.min(vw - 32, 640 * s), 46 * s)
+	self.zoneHint.Position = UDim2.new(0.5, 0, 1, -18 - safeBottom)
+	self.zoneHintText.TextSize = 21 * s
+
+	-- Toast ----
+	self.toast.Size = UDim2.fromOffset(math.min(vw - 40, 460 * s), 46 * s)
+	self.toast.Position = UDim2.new(0.5, 0, 0, 10 + safeTop + barH + 12)
+	self.toastText.TextSize = 20 * s
+
+	-- Queue card ----
+	local qw = math.min(vw - 28, 560 * s)
+	local qh = 148 * s
+	self.queueCard.Size = UDim2.fromOffset(qw, qh)
+	self.queueCard.Position = UDim2.new(0.5, 0, 1, -72 * s - safeBottom)
+	self.queueTitle.Position = UDim2.fromOffset(24 * s, 12 * s)
+	self.queueTitle.Size = UDim2.fromOffset(qw - 210 * s, 36 * s)
+	self.queueTitle.TextSize = 30 * s
+	self.queueStatus.Position = UDim2.fromOffset(24 * s, 56 * s)
+	self.queueStatus.Size = UDim2.fromOffset(qw - 210 * s, 24 * s)
+	self.queueStatus.TextSize = 19 * s
+	self.queueSub.Position = UDim2.fromOffset(24 * s, 88 * s)
+	self.queueSub.Size = UDim2.fromOffset(qw - 210 * s, 36 * s)
+	self.queueSub.TextSize = 14 * s
+	self.queueSub.TextWrapped = true
+	self.queueLeaveButton.Size = UDim2.fromOffset(166 * s, 50 * s)
+	self.queueLeaveButton.Position = UDim2.new(1, -20 * s, 0.5, 0)
+	self.queueLeaveButton.TextSize = 18 * s
+
+	-- Joystick default position (lower-left, safe area aware) ----
+	local joySize = 150 * s
+	self.joystick.Size = UDim2.fromOffset(joySize, joySize)
+	self.joystickScale = s
+	self.joystickDefault = Vector2.new(
+		safeLeft + 30 * s + joySize * 0.5,
+		vh - safeBottom - 30 * s - joySize * 0.5
+	)
+	if self.joystickTouchActive ~= true then
+		self.joystick.Position = UDim2.fromOffset(self.joystickDefault.X, self.joystickDefault.Y)
+	end
+
+	-- Action buttons ----
+	local passSize = 108 * s
+	local kickSize = 136 * s
+	local margin = 24 * s
+	local passX = vw - safeRight - margin - passSize * 0.5
+	local passY = vh - safeBottom - margin - passSize * 0.5
+	local kickX = passX - passSize * 0.5 - 10 * s - kickSize * 0.5
+	local kickY = vh - safeBottom - margin - kickSize * 0.5
+	self.passButton.Size = UDim2.fromOffset(passSize, passSize)
+	self.passButton.Position = UDim2.fromOffset(passX, passY)
+	self.kickButton.Size = UDim2.fromOffset(kickSize, kickSize)
+	self.kickButton.Position = UDim2.fromOffset(kickX, kickY)
+	self.passCenter = Vector2.new(passX, passY)
+	self.kickCenter = Vector2.new(kickX, kickY)
+	self.passRadius = passSize * 0.5
+	self.kickRadius = kickSize * 0.5
+
+	-- Result panel ----
+	local rw = math.min(vw - 32, 640 * s)
+	local rh = math.min(vh - 48, 400 * s)
+	self.resultPanel.Size = UDim2.fromOffset(rw, rh)
+	self.resultTitle.Position = UDim2.new(0.5, 0, 0, 22 * s)
+	self.resultTitle.Size = UDim2.fromOffset(rw - 48 * s, 62 * s)
+	self.resultTitle.TextSize = 54 * s
+	local faceS = 110 * s
+	self.resultBlueFace.Size = UDim2.fromOffset(faceS, faceS)
+	self.resultBlueFace.Position = UDim2.fromOffset(48 * s, 100 * s)
+	self.resultRedFace.Size = UDim2.fromOffset(faceS, faceS)
+	self.resultRedFace.AnchorPoint = Vector2.new(1, 0)
+	self.resultRedFace.Position = UDim2.new(1, -48 * s, 0, 100 * s)
+	local scW = 150 * s
+	self.resultBlueScore.Size = UDim2.fromOffset(scW, 100 * s)
+	self.resultBlueScore.Position = UDim2.fromOffset(150 * s, 104 * s)
+	self.resultBlueScore.TextSize = 74 * s
+	self.resultRedScore.Size = UDim2.fromOffset(scW, 100 * s)
+	self.resultRedScore.AnchorPoint = Vector2.new(1, 0)
+	self.resultRedScore.Position = UDim2.new(1, -150 * s, 0, 104 * s)
+	self.resultRedScore.TextSize = 74 * s
+	self.resultReason.Position = UDim2.new(0.5, 0, 0, 214 * s)
+	self.resultReason.Size = UDim2.fromOffset(rw - 100 * s, 30 * s)
+	self.resultReason.TextSize = 22 * s
+	self.resultCountdown.Position = UDim2.new(0.5, 0, 0, 250 * s)
+	self.resultCountdown.Size = UDim2.fromOffset(rw - 140 * s, 26 * s)
+	self.resultCountdown.TextSize = 18 * s
+	self.resultButton.Size = UDim2.fromOffset(math.min(rw - 140 * s, 320 * s), 58 * s)
+	self.resultButton.Position = UDim2.new(0.5, 0, 1, -24 * s)
+	self.resultButton.TextSize = 28 * s
+end
+
+-- ------------------------------------------------------------- zone/state ---
+
+function Hud:setZone(phase: string)
+	self.phase = phase
+	if self.destroyed then
+		return
+	end
+	self.matchGroup.Visible = phase == "match"
+	local showHint = phase == "lobby"
+	self.zoneHint.Visible = showHint
+	if phase == "lobby" then
+		self.zoneHintText.Text = "Walk into the glowing PLAY portal to enter the Matchmaking Hall"
+	end
+	if phase ~= "match" then
+		self.announceLabel.Visible = false
+		self.resultOverlay.Visible = false
+		self.resultShownAt = nil
+		self.passButton.Visible = false
+		self.kickButton.Visible = false
+		self.hintBar.Visible = false
+	end
+	if phase ~= "match" and phase ~= "lobby" and phase ~= "hall" then
+		self.joystick.Visible = false
+	end
+	if phase == "hall" then
+		self.zoneHint.Visible = false
+	end
+	self:refreshVisibility()
+end
+
+function Hud:refreshVisibility()
+	if self.destroyed then
+		return
+	end
+	local inMovableZone = self.phase == "lobby" or self.phase == "hall" or self.phase == "match"
+	local showTouch = self.touchMode and inMovableZone and self.resultOverlay.Visible ~= true
+	self.joystick.Visible = showTouch
+	local inMatch = self.phase == "match"
+	self.passButton.Visible = inMatch and self.resultOverlay.Visible ~= true
+	self.kickButton.Visible = inMatch and self.resultOverlay.Visible ~= true
+	self.hintBar.Visible = (not self.touchMode) and inMovableZone and self.zoneHint.Visible ~= true and self.resultOverlay.Visible ~= true
+	-- PC hint bar shows in lobby/hall/match on desktop; keep the action key
+	-- text only where it applies.
+	if self.phase == "lobby" or self.phase == "hall" then
+		self.hintText.Text = "WASD / arrows move  ·  Right-drag camera"
+	elseif self.phase == "match" then
+		self.hintText.Text = "WASD move  ·  Space Pass  ·  E Kick  ·  Right-drag camera"
+	end
+end
+
+function Hud:setTouchVisible(touchMode: boolean)
+	self.touchMode = touchMode
+	self:relayout()
+	self:refreshVisibility()
+end
+
+-- -------------------------------------------------------------- snapshot ---
+
+function Hud:setSnapshot(payload: any)
+	if self.destroyed or type(payload) ~= "table" then
+		return
+	end
+	self.matchPayload = payload
+	local snap = payload.snapshot
+	if not snap then
+		return
+	end
+	local scores = snap.scores or { Blue = 0, Red = 0 }
+	self.blueScore.Text = tostring(scores.Blue or 0)
+	self.redScore.Text = tostring(scores.Red or 0)
+	self.modeLabel.Text = string.format("%dv%d", payload.mode or 1, payload.mode or 1)
+	local clock = math.max(0, math.ceil((snap.clock or 0) - 0.0001))
+	local mm = math.floor(clock / 60)
+	local ss = clock % 60
+	self.timerLabel.Text = string.format("%d:%02d", mm, ss)
+	if snap.phase == "GoalPause" then
+		self.timerLabel.TextColor3 = GOLD
 	elseif snap.phase == "Countdown" then
-		bg = self.theme.Colors.GoldDeep
-	end
-	chip.BackgroundColor3 = bg
-	self.possLabel.Text = text
-	if snap.phase == "Countdown" then
-		self.possLabel.TextColor3 = self.theme.Colors.White
-	elseif team then
-		self.possLabel.TextColor3 = self.theme.Colors.White
+		self.timerLabel.TextColor3 = CYAN
 	else
-		self.possLabel.TextColor3 = self.theme.Colors.Cream
+		self.timerLabel.TextColor3 = WHITE
 	end
-	self.possChipStroke.Transparency = 0.45
+
+	local ball = snap.ball
+	local ballTeam = if ball then ball.team else nil
+	self.bluePip.Visible = ballTeam == "Blue"
+	self.redPip.Visible = ballTeam == "Red"
+
+	-- Countdown / phase announcements (unless a flash override is active).
+	local now = os.clock()
+	if now >= self.announceUntil then
+		if payload.result then
+			self.announceLabel.Visible = false
+		elseif snap.phase == "Countdown" then
+			local n = math.max(1, math.ceil((snap.phaseRemaining or 0) - 0.001))
+			self.announceLabel.Visible = true
+			self.announceLabel.Text = tostring(n)
+			self.announceLabel.TextColor3 = GOLD
+		elseif snap.phase == "GoalPause" then
+			self.announceLabel.Visible = true
+			self.announceLabel.Text = "GOAL!"
+			self.announceLabel.TextColor3 = if snap.lastScorer == "Red" then RED_LIGHT else BLUE_LIGHT
+		else
+			self.announceLabel.Visible = false
+		end
+	end
+
+	if payload.result then
+		self:showResult(payload.result)
+		local elapsed = os.clock() - (self.resultShownAt or os.clock())
+		local remain = math.max(0, math.ceil(self.resultSeconds - elapsed))
+		self.resultCountdown.Text = string.format("Returning to the Victory Plaza in %d...", remain)
+	end
 end
 
-function Hud:applySnapshot(snap: any)
-	if self.destroyed or type(snap) ~= "table" then
+function Hud:flashAnnounce(text: string, color: Color3, seconds: number?)
+	self.announceLabel.Visible = true
+	self.announceLabel.Text = text
+	self.announceLabel.TextColor3 = color
+	self.announceUntil = os.clock() + (seconds or 1.1)
+end
+
+-- ---------------------------------------------------------------- result ---
+
+function Hud:showResult(result: any)
+	if self.destroyed then
 		return
 	end
-	self.snapshot = snap
-	local theme = self.theme
+	local winner = result.winner or "Draw"
+	if self.resultOverlay.Visible ~= true then
+		self.resultShownAt = os.clock()
+		self.resultSeconds = result.resultSeconds or Config.Matchmaking.ResultSeconds
+	end
+	self.resultOverlay.Visible = true
+	self.announceLabel.Visible = false
+	if winner == "Blue" then
+		self.resultTitle.Text = "BLUE TEAM WINS!"
+		self.resultTitle.TextColor3 = Color3.fromRGB(150, 204, 255)
+	elseif winner == "Red" then
+		self.resultTitle.Text = "RED TEAM WINS!"
+		self.resultTitle.TextColor3 = Color3.fromRGB(255, 160, 150)
+	else
+		self.resultTitle.Text = "DRAW!"
+		self.resultTitle.TextColor3 = GOLD
+	end
+	self.resultBlueScore.Text = tostring(result.blue or 0)
+	self.resultRedScore.Text = tostring(result.red or 0)
+	local reason = "Full time"
+	if result.reason == "score_limit" then
+		reason = string.format("First to %d goals", Config.Match.ScoreLimit)
+	elseif result.reason == "time" then
+		reason = "Time up — full time"
+	end
+	self.resultReason.Text = string.format("%dv%d  ·  %s", result.mode or 1, result.mode or 1, reason)
+	self:refreshVisibility()
+	self:relayout()
+end
 
-	self.timerLabel.Text = formatClock(snap.clock or 0)
-	self:setScores(snap.scores, nil)
-	self:updatePossession(snap)
+function Hud:hideResult()
+	self.resultOverlay.Visible = false
+	self.resultShownAt = nil
+	self:refreshVisibility()
+end
 
-	local phase = snap.phase
-	if phase == "Countdown" then
-		self.resultPanel.Visible = false
-		local n = math.max(1, math.ceil((snap.phaseRemaining or 0) - 0.001))
-		if n ~= self.lastCountdownNumber then
-			self.lastCountdownNumber = n
-			self:showAnnounce(tostring(n), teamUpper(snap.kickoffTeam) .. " KICKOFF", theme.Colors.Gold, 0.8, 108)
+-- ----------------------------------------------------------------- queue ---
+
+function Hud:setQueue(queuedMode: number?, queues: any)
+	if self.destroyed then
+		return
+	end
+	if not queuedMode then
+		self.queueCard.Visible = false
+		self:refreshVisibility()
+		return
+	end
+	self.queueCard.Visible = true
+	self.queueLeaveButton.Visible = true
+	local info = queues and queues[queuedMode]
+	local dots = string.rep(".", (math.floor(os.clock() * 2) % 3) + 1)
+	self.queueTitle.Text = string.format("SEARCHING FOR %dv%d%s", queuedMode, queuedMode, dots)
+	local mode = queuedMode
+	if info then
+		if info.status == "stadium_busy" then
+			self.queueStatus.Text = string.format("Stadium busy — your %dv%d match is next!", mode, mode)
+			self.queueSub.Text = "Your queue is full and ready. The match starts as soon as the current one ends."
+		elseif info.status == "ready" then
+			self.queueStatus.Text = "Queue full — starting your match!"
+			self.queueSub.Text = "Get ready!"
+		else
+			if info.secondsToBotFill ~= nil then
+				self.queueStatus.Text = string.format(
+					"Players %d / %d  ·  bots fill in %ds",
+					info.real,
+					info.capacity,
+					math.ceil(info.secondsToBotFill)
+				)
+				self.queueSub.Text = string.format(
+					"Need %d more player(s), or bots will join after %ds and play as [BOT].",
+					math.max(0, info.capacity - info.total),
+					Config.Matchmaking.BotFillDelaySeconds
+				)
+			else
+				self.queueStatus.Text = string.format("Players %d / %d  ·  waiting for players", info.real, info.capacity)
+				self.queueSub.Text = "Invite friends or wait — bots fill empty slots when available."
+			end
+			if info.bots and info.bots > 0 then
+				self.queueStatus.Text = string.format("Players %d / %d  ·  %d bot(s) ready", info.real, info.capacity, info.bots)
+			end
 		end
 	else
-		self.lastCountdownNumber = nil
-		if phase == "MatchOver" then
-			self.resultPanel.Visible = true
-			local scores = snap.scores or { Blue = 0, Red = 0 }
-			self.resultScore.Text = "BLUE " .. tostring(scores.Blue) .. "  –  " .. tostring(scores.Red) .. " RED"
-			local remaining = math.max(1, math.ceil((snap.phaseRemaining or 0) - 0.001))
-			self.resultNext.Text = "NEXT MATCH IN " .. tostring(remaining) .. "s"
-		else
-			self.resultPanel.Visible = false
-		end
-	end
-
-	if self.flashUntil <= os.clock() then
-		self:updateTip()
+		self.queueStatus.Text = "Waiting in queue..."
+		self.queueSub.Text = "Bots fill empty slots and are labelled [BOT]."
 	end
 end
 
--- --------------------------------------------------------------- announce ----
+-- ----------------------------------------------------------------- toast ---
 
-function Hud:applyAnnounceVisibility(mainAlpha: number, subAlpha: number)
-	self.announceMain.TextTransparency = mainAlpha
-	self.announceSub.TextTransparency = subAlpha
-	self.announceMainStroke.Transparency = math.min(1, mainAlpha + 0.05)
-	self.announceSubStroke.Transparency = math.min(1, subAlpha + 0.15)
-end
-
-function Hud:showAnnounce(mainText: string, subText: string, color: Color3, hold: number, mainSize: number?)
-	self.announceToken += 1
-	local token = self.announceToken
-	for _, t in ipairs(self.announceTweens) do
-		pcall(function()
-			t:Cancel()
-		end)
-	end
-	self.announceTweens = {}
-
-	local box = self.announceBox
-	box.Visible = true
-	self.announceMain.Text = mainText
-	self.announceMain.TextColor3 = color or self.theme.Colors.White
-	self.announceMain.TextSize = mainSize or 112
-	self.announceSub.Text = subText or ""
-	self.announceSub.TextColor3 = self.theme.Colors.Gold
-	self:applyAnnounceVisibility(0, 0)
-
-	self.announceScale.Scale = 0.4
-	local t1 = tween(self.announceScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-	table.insert(self.announceTweens, t1)
-
-	task.delay(hold, function()
-		if self.destroyed or self.announceToken ~= token then
-			return
+function Hud:showToast(text: string, seconds: number?)
+	self.toastToken += 1
+	local token = self.toastToken
+	self.toastText.Text = text
+	self.toast.Visible = true
+	task.delay(seconds or 2.6, function()
+		if not self.destroyed and self.toastToken == token then
+			self.toast.Visible = false
 		end
-		local tMain = tween(self.announceMain, 0.3, { TextTransparency = 1 })
-		local tSub = tween(self.announceSub, 0.3, { TextTransparency = 1 })
-		local tMainStroke = tween(self.announceMainStroke, 0.3, { Transparency = 1 })
-		local tSubStroke = tween(self.announceSubStroke, 0.3, { Transparency = 1 })
-		table.insert(self.announceTweens, tMain)
-		table.insert(self.announceTweens, tSub)
-		table.insert(self.announceTweens, tMainStroke)
-		table.insert(self.announceTweens, tSubStroke)
-		tSub.Completed:Connect(function()
-			if not self.destroyed and self.announceToken == token then
-				box.Visible = false
-			end
-		end)
 	end)
 end
 
--- ------------------------------------------------------------------- tips ----
+-- ------------------------------------------------------------- joystick ----
 
-function Hud:updateTip()
-	if self.destroyed then
-		return
-	end
-	local text = "GET READY"
-	local ring = false
-	if self.spectating then
-		text = "TEAMS ARE FULL — YOU'LL JOIN WHEN A SLOT OPENS"
-	elseif not self.snapshot then
-		text = "JOINING THE MATCH…"
-	else
-		local snap = self.snapshot
-		local myTeam = self.assignment.team
-		local phase = snap.phase
-		local touch = self.touchMode
-		local passHint = if touch then "TAP PASS" else "SPACE"
-		if phase == "Countdown" then
-			text = "GET READY  •  " .. teamUpper(snap.kickoffTeam) .. " KICKS OFF"
-		elseif phase == "GoalPause" then
-			text = "GOAL!  •  RESETTING FOR KICKOFF…"
-		elseif phase == "MatchOver" then
-			text = "FULL TIME  •  NEXT MATCH STARTING SOON"
-		elseif phase == "Playing" then
-			local ball = snap.ball or {}
-			local enemyZone = if myTeam == "Blue" then "RED ZONE" else "BLUE ZONE"
-			if ball.carrierId == self.localId then
-				text = "RUN TO THE " .. enemyZone .. "  •  " .. passHint .. " TO PASS"
-			elseif ball.carrierId ~= nil and ball.team == myTeam then
-				text = "SUPPORT THE CARRIER  •  GET OPEN AHEAD OF THE BALL"
-			elseif ball.carrierId ~= nil and ball.team and ball.team ~= myTeam then
-				text = "TOUCH THE CARRIER TO STEAL THE BALL!"
-			elseif ball.inFlight then
-				if ball.flightTeam == myTeam then
-					text = "MOVE ONTO THE PASS TO CATCH IT!"
-				else
-					text = "CUT OUT THE PASS!"
-				end
-			else
-				text = "GRAB THE LOOSE BALL!"
-				ring = true
-			end
-		end
-	end
-	self.tipLabel.Text = text
-	self.tipPill.BackgroundColor3 = self.theme.Colors.Navy
-	self.tipPill.BackgroundTransparency = 0.18
-	self.tipStroke.Color = self.theme.Colors.Gold
-	self.tipStroke.Transparency = 0.55
-	self.tipLabel.TextColor3 = self.theme.Colors.White
-	self.tipRingActive = ring
+function Hud:showJoystickAt(pos: Vector2)
+	self.joystickTouchActive = true
+	self.joystick.Position = UDim2.fromOffset(pos.X, pos.Y)
+	self.joystickKnob.Position = UDim2.fromScale(0.5, 0.5)
 end
 
-function Hud:flashTip(text: string, color: Color3?)
-	self.flashUntil = os.clock() + 1.35
-	self.flashText = text
-	self.flashColor = color or self.theme.Colors.Gold
-	self.tipLabel.Text = text
-	self.tipPill.BackgroundColor3 = self.flashColor
-	self.tipPill.BackgroundTransparency = 0.04
-	self.tipStroke.Color = self.theme.Colors.White
-	self.tipStroke.Transparency = 0.35
-	self.tipLabel.TextColor3 = self.theme.Colors.DeepNavy
+function Hud:updateJoystick(nx: number, ny: number)
+	local reach = (self.joystick.Size.X.Offset * 0.34)
+	self.joystickKnob.Position = UDim2.new(0.5, nx * reach, 0.5, ny * reach)
 end
 
--- ----------------------------------------------------------------- events ----
-
-function Hud:handleEvent(event: any)
-	if self.destroyed or type(event) ~= "table" then
-		return
-	end
-	local theme = self.theme
-	local kind = event.type
-	if kind == "go" then
-		self:showAnnounce("GO!", teamUpper(event.kickoffTeam) .. " BALL", theme.Colors.Lime, 0.7, 112)
-	elseif kind == "kickoff" then
-		self:showAnnounce("GO!", teamUpper(event.team) .. " RESTART", theme.Colors.Lime, 0.8, 92)
-	elseif kind == "goal" then
-		local color = if event.team == "Blue" then theme.Team.Blue.Light else theme.Team.Red.Light
-		local scores = event.scores or { Blue = 0, Red = 0 }
-		self:setScores(scores, event.team)
-		self:showAnnounce("GOAL!", teamUpper(event.team) .. " SCORES  •  " .. tostring(scores.Blue) .. " – " .. tostring(scores.Red), color, 1.55, 118)
-		self:flashTip(teamUpper(event.team) .. " SCORES!", color)
-	elseif kind == "match_end" then
-		local scores = event.scores or { Blue = 0, Red = 0 }
-		self:setScores(scores, nil)
-		local main = "DRAW!"
-		local color = theme.Colors.Gold
-		if event.winner == "Blue" then
-			main = "BLUE WINS!"
-			color = theme.Team.Blue.Light
-		elseif event.winner == "Red" then
-			main = "RED WINS!"
-			color = theme.Team.Red.Light
-		end
-		self:showAnnounce(main, "BLUE " .. tostring(scores.Blue) .. " – " .. tostring(scores.Red) .. " RED  •  NEXT MATCH SOON", color, 4.2, 104)
-		self.resultPanel.Visible = true
-		self.resultScore.Text = "BLUE " .. tostring(scores.Blue) .. "  –  " .. tostring(scores.Red) .. " RED"
-		self.resultNext.Text = "NEXT MATCH IN " .. tostring(self.config.Match.MatchOverSeconds) .. "s"
-	elseif kind == "pass_fail" then
-		self:flashTip("NO TEAMMATE OPEN  •  KEEP RUNNING!", theme.Colors.Gold)
-	elseif kind == "steal" then
-		if event.playerId == self.localId then
-			self:flashTip("STEAL!  •  YOU HAVE THE BALL", theme.Colors.Lime)
-		elseif event.fromId == self.localId then
-			self:flashTip("BALL STOLEN  •  CHASE THEM DOWN!", theme.Team.Red.Light)
-		end
-	elseif kind == "intercept" then
-		if event.playerId == self.localId then
-			self:flashTip("INTERCEPTED!  •  TURN ATTACK!", theme.Colors.Lime)
-		end
-	elseif kind == "catch" then
-		if event.playerId == self.localId then
-			self:flashTip("CAUGHT IT!", theme.Colors.Lime)
-		end
-	end
+function Hud:resetJoystick()
+	self.joystickTouchActive = false
+	self.joystick.Position = UDim2.fromOffset(self.joystickDefault.X, self.joystickDefault.Y)
+	self.joystickKnob.Position = UDim2.fromScale(0.5, 0.5)
 end
 
--- ------------------------------------------------------------ interactions ---
-
-function Hud:onPassPressed()
-	if self.spectating or not self.input then
-		return
-	end
-	self.input:triggerPass()
-	tween(self.passScale, 0.16, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-end
-
--- --------------------------------------------------------------- per frame ---
-
-function Hud:updateMarkers()
-	local snap = self.snapshot
-	local you = self.youMarker
-	local ballM = self.ballMarker
-	local cam = workspace.CurrentCamera
-	if self.spectating or not snap or not cam or snap.entities == nil then
-		you.Visible = false
-		ballM.Visible = false
-		return
-	end
-	local byId: { [string]: any } = {}
-	for _, e in ipairs(snap.entities) do
-		byId[e.id] = e
-	end
-	local scale = self.markerScale or 1
-	local function place(marker: Frame, entity: any, lift: number)
-		if not entity then
-			marker.Visible = false
-			return
-		end
-		local vp, onScreen = cam:WorldToViewportPoint(Vector3.new(entity.x, 0.2, entity.z))
-		if onScreen and vp.Z > 0 then
-			marker.Visible = true
-			marker.Position = UDim2.fromOffset(vp.X, vp.Y - lift * scale)
-		else
-			marker.Visible = false
+function Hud:isPointOnActionButton(pos: Vector2): boolean
+	if self.passButton.Visible and self.passCenter then
+		if (pos - self.passCenter).Magnitude <= self.passRadius + 14 then
+			return true
 		end
 	end
-
-	local mine = byId[self.localId]
-	if mine then
-		you.Size = UDim2.fromOffset(50 * scale, 22 * scale)
-		place(you, mine, 26)
-	else
-		you.Visible = false
+	if self.kickButton.Visible and self.kickCenter then
+		if (pos - self.kickCenter).Magnitude <= self.kickRadius + 14 then
+			return true
+		end
 	end
-
-	local carrierId = snap.ball and snap.ball.carrierId
-	if carrierId ~= nil and carrierId ~= self.localId then
-		local carrier = byId[carrierId]
-		ballM.Size = UDim2.fromOffset(54 * scale, 20 * scale)
-		place(ballM, carrier, 26)
-	else
-		ballM.Visible = false
-	end
-end
-
-function Hud:updatePassButton()
-	local input = self.input
-	if not input then
-		return
-	end
-	local ready = input:getPassReadiness()
-	if ready < 0.999 then
-		self.passCool.Visible = true
-		self.passCoolScale.Scale = math.max(0.02, ready)
-		self.passCool.BackgroundTransparency = 0.3
-	else
-		self.passCool.Visible = false
-	end
-	self.passDim.Visible = not self.spectating and not input.canPass
-end
-
-function Hud:updateJoystick()
-	local base = self.joyBase
-	local knob = self.joyKnob
-	if not self.touchMode or self.spectating or not self.input then
-		return
-	end
-	local j = self.input.joystick
-	if j.active then
-		base.AnchorPoint = Vector2.new(0.5, 0.5)
-		base.Position = UDim2.fromOffset(j.originX, j.originY)
-		base.BackgroundTransparency = 0.38
-		self.joyBaseStroke.Transparency = 0.12
-		knob.Position = UDim2.new(0.5, j.dx, 0.5, j.dy)
-	else
-		base.AnchorPoint = Vector2.new(0.5, 1)
-		base.Position = UDim2.new(0, 118, 1, -34)
-		base.BackgroundTransparency = 0.58
-		self.joyBaseStroke.Transparency = 0.35
-		knob.Position = UDim2.fromScale(0.5, 0.5)
-	end
-end
-
-function Hud:onRender()
-	if self.destroyed then
-		return
-	end
-	local now = os.clock()
-	if self.flashUntil > 0 and now >= self.flashUntil then
-		self.flashUntil = 0
-		self.flashText = nil
-		self:updateTip()
-	end
-	self:updatePassButton()
-	self:updateJoystick()
-	self:updateMarkers()
+	return false
 end
 
 function Hud:destroy()
@@ -1163,18 +969,10 @@ function Hud:destroy()
 		return
 	end
 	self.destroyed = true
-	if self.renderConn then
-		self.renderConn:Disconnect()
+	if self._viewportConn then
+		self._viewportConn:Disconnect()
 	end
-	if self.viewportConn then
-		self.viewportConn:Disconnect()
-	end
-	if self.gui then
-		self.gui:Destroy()
-	end
-	if self.worldGui then
-		self.worldGui:Destroy()
-	end
+	self.gui:Destroy()
 end
 
 return Hud

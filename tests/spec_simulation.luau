@@ -352,7 +352,9 @@ test("steal: touch takeover after GO grace, then 0.65s grace prevents instant pi
 	t.equal(sim.ball.carrierId, "B1", "initial grace blocks the steal")
 	t.equal(H.count(events, "steal"), 0)
 
-	events = H.step(sim, 0.15, nil, events) -- grace expires and Red 1 takes over
+	-- Wait out the rest of the kickoff grace (config-driven), then Red 1 takes over.
+	local remaining = (sim.ball.graceUntil - sim.now) + 0.02
+	events = H.step(sim, remaining, nil, events)
 	local steals = H.ofType(events, "steal")
 	t.ok(#steals >= 1, "expected a steal after grace")
 	t.equal(steals[1].playerId, "R1")

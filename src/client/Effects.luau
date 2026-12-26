@@ -6,7 +6,6 @@
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
-local RunService = game:GetService("RunService")
 
 local Effects = {}
 Effects.__index = Effects
@@ -39,8 +38,9 @@ function Effects.new(config: any, theme: any, localId: string)
 	self.lastCountdown = nil
 	self.lastBounceSound = 0
 	self.trail = nil
-	self.trailModel = nil
-	self.trailTried = false
+	self.soundEnabled = true
+	self.snapshot = nil
+	self.zOffset = 0
 
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local gui = Instance.new("ScreenGui")
@@ -59,20 +59,30 @@ function Effects.new(config: any, theme: any, localId: string)
 	root.Parent = gui
 	self.root = root
 
-	self.renderConn = RunService.RenderStepped:Connect(function()
-		self:onRender()
-	end)
-
-	-- The ball is created by the server shortly after join; attach lazily.
-	task.spawn(function()
-		self:attachBallTrail()
-	end)
 	return self
+end
+
+-- Optional pass/kick trail handed in by the world renderer; Effects toggles it
+-- on/off while the ball is flying in a live match.
+function Effects:setTrail(trail: Trail?)
+	self.trail = trail
+end
+
+-- World-space Z shift for floating labels (stadium sits at Config.Arena.Origin.z).
+function Effects:setZoneOffset(zOffset: number)
+	self.zOffset = zOffset or 0
+end
+
+function Effects:setSoundEnabled(enabled: boolean)
+	self.soundEnabled = enabled == true
 end
 
 -- ----------------------------------------------------------------- sounds ----
 
 function Effects:playSound(key: string, volumeScale: number?)
+	if not self.soundEnabled then
+		return
+	end
 	local entry = Effects.Sounds[key]
 	if not entry then
 		return
@@ -184,7 +194,7 @@ function Effects:floatText(text: string, x: number, z: number, color: Color3, si
 	if not cam then
 		return
 	end
-	local vp, onScreen = cam:WorldToViewportPoint(Vector3.new(x, 0.4, z))
+	local vp, onScreen = cam:WorldToViewportPoint(Vector3.new(x, 2.2, (z or 0) + self.zOffset))
 	if not onScreen then
 		return
 	end
@@ -216,69 +226,18 @@ function Effects:floatText(text: string, x: number, z: number, color: Color3, si
 	end)
 end
 
--- ------------------------------------------------------------- ball trail ----
-
-function Effects:attachBallTrail()
-	local arena = workspace:WaitForChild("BallHuntArena", 20)
-	if not arena or self.destroyed then
-		return
-	end
-	local ballFolder = arena:WaitForChild("Ball", 10)
-	if not ballFolder then
-		return
-	end
-	local model = ballFolder:WaitForChild("MatchBall", 10)
-	if not model then
-		return
-	end
-	local body = model:WaitForChild("Body", 5)
-	if not body or self.destroyed then
-		return
-	end
-	local a0 = Instance.new("Attachment")
-	a0.Name = "TrailStart"
-	a0.Position = Vector3.new(-0.45, 0.02, 0)
-	a0.Parent = body
-	local a1 = Instance.new("Attachment")
-	a1.Name = "TrailEnd"
-	a1.Position = Vector3.new(0.45, 0.02, 0)
-	a1.Parent = body
-	local trail = Instance.new("Trail")
-	trail.Name = "PassTrail"
-	trail.Attachment0 = a0
-	trail.Attachment1 = a1
-	trail.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 238, 180)),
-		ColorSequenceKeypoint.new(0.5, self.theme.Colors.Gold),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
-	})
-	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.2),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	trail.Lifetime = 0.2
-	trail.MinLength = 0
-	trail.LightEmission = 0.5
-	trail.Enabled = false
-	trail.Parent = body
-	self.trail = trail
-	self.trailModel = model
-end
-
 function Effects:onRender()
-	if self.destroyed then
+	if self.destroyed or not self.trail then
 		return
 	end
-	if self.trail then
-		local snap = self.snapshot
-		local flying = false
-		if snap and snap.phase == "Playing" and snap.ball then
-			local b = snap.ball
-			local vx, vz = b.vx or 0, b.vz or 0
-			flying = b.inFlight == true or (vx * vx + vz * vz) > 120
-		end
-		self.trail.Enabled = flying
+	local snap = self.snapshot
+	local flying = false
+	if snap and snap.phase == "Playing" and snap.ball then
+		local b = snap.ball
+		local vx, vz = b.vx or 0, b.vz or 0
+		flying = b.inFlight == true or b.kicked == true or (vx * vx + vz * vz) > 140
 	end
+	self.trail.Enabled = flying
 end
 
 -- ------------------------------------------------------------ entry points ---
@@ -358,9 +317,6 @@ function Effects:destroy()
 		return
 	end
 	self.destroyed = true
-	if self.renderConn then
-		self.renderConn:Disconnect()
-	end
 	if self.gui then
 		self.gui:Destroy()
 	end
