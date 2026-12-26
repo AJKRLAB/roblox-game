@@ -247,6 +247,68 @@ function Hud.new(callbacks: { [string]: any }?)
 	}, self.root)
 	addStroke(self.announceLabel, Color3.fromRGB(8, 18, 48), 6)
 
+	-- ------------------------------------------- goal celebration -------
+	-- Master Specification §15: GOAL! banner, "<TEAM> SCORED!" and the synced
+	-- "3s / No one can reach the ball!" countdown shown during KickoffReset.
+	self.goalGroup = new("Frame", {
+		Name = "GoalGroup",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 0),
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(1280, 720),
+		Visible = false,
+		ZIndex = 6,
+	}, self.root)
+	self.goalBanner = new("TextLabel", {
+		Name = "GoalBanner",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Font = Theme.Fonts.Display,
+		Text = "GOAL!",
+		TextColor3 = BLUE_LIGHT,
+		TextStrokeColor3 = Color3.fromRGB(8, 18, 48),
+		TextStrokeTransparency = 0,
+		Rotation = -3,
+		ZIndex = 7,
+	}, self.goalGroup)
+	addStroke(self.goalBanner, Color3.fromRGB(8, 18, 48), 8)
+	self.goalSub = new("TextLabel", {
+		Name = "GoalSub",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Font = Theme.Fonts.Bold,
+		Text = "BLUE SCORED!",
+		TextColor3 = CREAM,
+		TextStrokeColor3 = Color3.fromRGB(8, 18, 48),
+		TextStrokeTransparency = 0,
+		ZIndex = 7,
+	}, self.goalGroup)
+	addStroke(self.goalSub, Color3.fromRGB(8, 18, 48), 3)
+	self.resetLabel = new("TextLabel", {
+		Name = "ResetCountdown",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Font = Theme.Fonts.Display,
+		Text = "3s",
+		TextColor3 = CYAN,
+		TextStrokeColor3 = Color3.fromRGB(8, 18, 48),
+		TextStrokeTransparency = 0,
+		ZIndex = 7,
+	}, self.goalGroup)
+	addStroke(self.resetLabel, Color3.fromRGB(8, 18, 48), 6)
+	self.resetSub = new("TextLabel", {
+		Name = "ResetCaption",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Font = Theme.Fonts.Bold,
+		Text = "No one can reach the ball!",
+		TextColor3 = WHITE,
+		TextStrokeColor3 = Color3.fromRGB(8, 18, 48),
+		TextStrokeTransparency = 0,
+		ZIndex = 7,
+	}, self.goalGroup)
+	addStroke(self.resetSub, Color3.fromRGB(8, 18, 48), 3)
+
 	-- ---------------------------------------------------------- hints -------
 	self.hintBar = new("Frame", {
 		Name = "PcHints",
@@ -606,6 +668,22 @@ function Hud:relayout()
 	self.announceLabel.Size = UDim2.fromOffset(math.min(vw - 40, 560 * s), 130 * s)
 	self.announceLabel.TextSize = 104 * s
 
+	-- Goal celebration / kickoff reset overlay (below the scoreboard) ----
+	self.goalGroup.Size = UDim2.fromOffset(vw, vh)
+	local gh = 10 + safeTop + barH
+	self.goalBanner.Position = UDim2.new(0.5, 0, 0, gh + 44 * s)
+	self.goalBanner.Size = UDim2.fromOffset(math.min(vw - 40, 460 * s), 86 * s)
+	self.goalBanner.TextSize = 76 * s
+	self.goalSub.Position = UDim2.new(0.5, 0, 0, gh + 92 * s)
+	self.goalSub.Size = UDim2.fromOffset(math.min(vw - 40, 320 * s), 28 * s)
+	self.goalSub.TextSize = 23 * s
+	self.resetLabel.Position = UDim2.new(0.5, 0, 0, gh + 142 * s)
+	self.resetLabel.Size = UDim2.fromOffset(180 * s, 54 * s)
+	self.resetLabel.TextSize = 44 * s
+	self.resetSub.Position = UDim2.new(0.5, 0, 0, gh + 176 * s)
+	self.resetSub.Size = UDim2.fromOffset(math.min(vw - 40, 340 * s), 26 * s)
+	self.resetSub.TextSize = 18 * s
+
 	-- PC hint bar ----
 	local hintW = math.clamp(vw * 0.54, 380, 620)
 	self.hintBar.Size = UDim2.fromOffset(hintW, 34 * s)
@@ -717,6 +795,8 @@ function Hud:setZone(phase: string)
 	end
 	if phase ~= "match" then
 		self.announceLabel.Visible = false
+		self.goalGroup.Visible = false
+		self.goalShownTeam = nil
 		self.resultOverlay.Visible = false
 		self.resultShownAt = nil
 		self.passButton.Visible = false
@@ -777,7 +857,7 @@ function Hud:setSnapshot(payload: any)
 	local mm = math.floor(clock / 60)
 	local ss = clock % 60
 	self.timerLabel.Text = string.format("%d:%02d", mm, ss)
-	if snap.phase == "GoalPause" then
+	if snap.phase == "GoalCelebration" or snap.phase == "KickoffReset" then
 		self.timerLabel.TextColor3 = GOLD
 	elseif snap.phase == "Countdown" then
 		self.timerLabel.TextColor3 = CYAN
@@ -800,20 +880,49 @@ function Hud:setSnapshot(payload: any)
 			self.announceLabel.Visible = true
 			self.announceLabel.Text = tostring(n)
 			self.announceLabel.TextColor3 = GOLD
-		elseif snap.phase == "GoalPause" then
-			self.announceLabel.Visible = true
-			self.announceLabel.Text = "GOAL!"
-			self.announceLabel.TextColor3 = if snap.lastScorer == "Red" then RED_LIGHT else BLUE_LIGHT
 		else
 			self.announceLabel.Visible = false
 		end
 	end
+
+	self:updateGoalReset(snap, payload.result ~= nil)
 
 	if payload.result then
 		self:showResult(payload.result)
 		local elapsed = os.clock() - (self.resultShownAt or os.clock())
 		local remain = math.max(0, math.ceil(self.resultSeconds - elapsed))
 		self.resultCountdown.Text = string.format("Returning to the Victory Plaza in %d...", remain)
+	end
+end
+
+-- Goal celebration / kickoff reset overlay driven by the server snapshot.
+function Hud:updateGoalReset(snap: any, hasResult: boolean)
+	if self.destroyed or not self.goalGroup then
+		return
+	end
+	local gr = snap.goalReset
+	local celebrating = snap.phase == "GoalCelebration" and gr ~= nil and gr.celebrating == true
+	local resetting = snap.phase == "KickoffReset" and gr ~= nil and gr.active == true
+	if hasResult or (not celebrating and not resetting) then
+		if self.goalGroup.Visible then
+			self.goalGroup.Visible = false
+		end
+		self.goalShownTeam = nil
+		return
+	end
+	self.goalGroup.Visible = true
+	local scorer = (gr and gr.scorer) or snap.lastScorer
+	if self.goalShownTeam ~= scorer then
+		self.goalShownTeam = scorer
+		local isRed = scorer == "Red"
+		self.goalBanner.TextColor3 = if isRed then RED_LIGHT else BLUE_LIGHT
+		self.goalSub.Text = if isRed then "RED SCORED!" else "BLUE SCORED!"
+	end
+	self.resetLabel.Visible = resetting
+	self.resetSub.Visible = resetting
+	if resetting then
+		local n = math.max(1, math.ceil((gr.remaining or 0) - 0.001))
+		self.resetLabel.Text = tostring(n) .. "s"
 	end
 end
 
@@ -837,6 +946,7 @@ function Hud:showResult(result: any)
 	end
 	self.resultOverlay.Visible = true
 	self.announceLabel.Visible = false
+	self.goalGroup.Visible = false
 	if winner == "Blue" then
 		self.resultTitle.Text = "BLUE TEAM WINS!"
 		self.resultTitle.TextColor3 = Color3.fromRGB(150, 204, 255)

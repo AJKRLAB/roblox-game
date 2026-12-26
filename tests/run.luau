@@ -103,6 +103,7 @@ local suites = {
 	require("./spec_simulation"),
 	require("./spec_rules"),
 	require("./spec_kick"),
+	require("./spec_goal_reset"),
 	require("./spec_bots"),
 }
 

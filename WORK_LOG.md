@@ -167,3 +167,13 @@ Chronological record. Newest entries are appended at the bottom. Every meaningfu
 **Result:** PASS. Back button, title "MATCHMAKING HALL" and subtitle are below the Roblox top-bar buttons; no floating "YOU" tag in the hall; blue cat sits on the hall floor without covering a mode card; all five cards and JOIN QUEUE buttons readable. Log: `[BallHunt] server ready (v0.2.0) — 2107 world instances`, `[BallHunt] client ready`; no game script errors.
 
 **Minor / not verified:** subtitle line crosses the 3D wall sign text behind it (a little noisy, still readable); portrait/list layout of the hall not re-checked; touch match, Local Server multi-client, live published place still NOT RUN.
+
+## 2026-12-26 (later) — UPDATED PDF §15 Goal Celebration & Kickoff Reset
+
+- Audited the new 16-page PDF; found the old `GoalPause` (2 s, ball parked) did not meet §15. Backup: commit `b6d0808`, tag `backup-pre-goal-reset`, file `backups/BALL_HUNT_pre_goal_reset_v0.2.0.rbxlx`.
+- Created the requested plan docs: `MASTER_PLAN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`, `TECHNICAL_DOCUMENTATION.md`, `QA_CHECKLIST.md`, `AI_HANDOVER.md`, `KNOWN_ISSUES.md`; updated `PROJECT_STATUS.md`, `PROJECT_PROGRESS.md`, `DECISIONS.md` (D-18), `TESTING.md` (T-012), `ARCHITECTURE_AND_CONTROLS.md`.
+- Changed: `src/shared/Config.luau` (GoalCelebrationSeconds 1.2, KickoffResetSeconds 3.0, KickoffProtectRadius 7.0, FormationReset, validate checks), `src/shared/MatchSim.luau` (new phases, `startKickoffReset`, `updateKickoffReset`, snapshot `goalReset`, `goal_reset` event), `src/client/Hud.luau` (goal overlay), `src/client/WorldRenderer.luau` (goal shield), `src/client/Effects.luau` (countdown ticks, `goal_reset` sound), `src/client/init.client.luau` (banner from snapshot).
+- Tests: added `tests/spec_goal_reset.luau`; updated `spec_rules`, `spec_kick`, `spec_bots`, `spec_config`, `tests/run.luau`. Result: **115 passed, 0 failed**.
+- Build: 463,265 bytes, SHA-256 `280d13de…0148d94`.
+- Studio Play Solo (PC, 1280×697): 1v1 match from the hall queue; captured Red goal: GOAL! + RED SCORED!, 3s → 2s → 1s + "No one can reach the ball!", cyan shield, score 0–1, resume at 1:54. First capture showed the local cat hiding the centre ball; moved reset spot slot 1 to z=6 so the ball stays visible, reran tests and Studio. Preview saved as `docs/media/stage3_9/stage10_goal_reset_preview.png` (reset frame) and `stage10_goal_celebration.png`.
+- Not run: Local Server multi-client, phone match, performance profile, published place.

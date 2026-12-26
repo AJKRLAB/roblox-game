@@ -160,40 +160,51 @@ function MatchSim:updateHeldBallPosition()
 	ball.lastTeam = carrier.team
 end
 
--- Places every cat at its team's formation for the given kickoff team and
--- gives the ball to the lowest-slot cat of that team.
-function MatchSim:resetPositions(kickoffTeam: string)
-	self.kickoffTeam = kickoffTeam
-	resetBallPos(self)
-
+-- Places every cat at a formation table (team attacking +X, mirrored in X).
+local function placeTeamAtFormation(self: any, spots: any)
 	for _, id in ipairs(self.order) do
 		local e = self.entities[id]
 		if e then
-			local x, z = self:formationSpot(e.team, e.slot)
-			e.x = x
-			e.z = z
+			local f = spots[e.slot] or spots[1]
+			local dir = attackDirection(e.team)
+			e.x = -dir * f.x
+			e.z = f.z
 			e.inputX = 0
 			e.inputZ = 0
 			e.vx = 0
 			e.vz = 0
-			e.facingX = attackDirection(e.team)
+			e.facingX = dir
 			e.facingZ = 0
 			e.passReadyAt = 0
 			e.stealReadyAt = 0
 			e.kickReadyAt = 0
 		end
 	end
+end
 
-	-- Lowest slot number on the kickoff team gets the restart.
+-- Lowest-slot cat of a team (the kickoff / restart taker).
+local function lowestSlotEntity(self: any, team: string): any?
 	local receiver = nil
 	local bestSlot = math.huge
 	for _, id in ipairs(self.order) do
 		local e = self.entities[id]
-		if e and e.team == kickoffTeam and e.slot < bestSlot then
+		if e and e.team == team and e.slot < bestSlot then
 			bestSlot = e.slot
 			receiver = e
 		end
 	end
+	return receiver
+end
+
+-- Places every cat at its team's formation for the given kickoff team and
+-- gives the ball to the lowest-slot cat of that team.
+function MatchSim:resetPositions(kickoffTeam: string)
+	self.kickoffTeam = kickoffTeam
+	resetBallPos(self)
+	placeTeamAtFormation(self, self.config.Formation)
+
+	-- Lowest slot number on the kickoff team gets the restart.
+	local receiver = lowestSlotEntity(self, kickoffTeam)
 
 	if receiver then
 		self.ball.carrierId = receiver.id
@@ -994,8 +1005,10 @@ local function awardGoal(self: any, team: string, scorerId: string, x: number, z
 	if limitReached or timeWouldExpire then
 		finishMatch(self, if limitReached then "score_limit" else "time")
 	else
-		self.phase = "GoalPause"
-		self.phaseTimer = cfg.Match.GoalPauseSeconds
+		-- GoalCelebration: gameplay is locked, the score is already updated and
+		-- the GOAL! banner is shown. KickoffReset starts when this timer ends.
+		self.phase = "GoalCelebration"
+		self.phaseTimer = cfg.Match.GoalCelebrationSeconds
 		self.ball.carrierId = nil
 		self.ball.flight = nil
 		self.ball.kick = nil
@@ -1041,6 +1054,76 @@ local function checkKickGoal(self: any, timeWouldExpire: boolean): boolean
 		return false
 	end
 	return awardGoal(self, team, kick.fromId, ball.x, ball.z, true, timeWouldExpire)
+end
+
+-- Goal celebration & kickoff reset (Master Specification §15).
+-- Moves the ball to the centre, puts both teams on their reset formation
+-- (outside the protected circle) and starts the server-owned countdown.
+local function startKickoffReset(self: any)
+	local cfg = self.config
+	local conceding = otherTeam(self.lastScorer or self.kickoffTeam)
+	self.kickoffTeam = conceding
+	resetBallPos(self)
+	self.ball.x = 0
+	self.ball.z = 0
+	self.ball.lastTeam = nil
+	placeTeamAtFormation(self, cfg.FormationReset or cfg.Formation)
+	self.phase = "KickoffReset"
+	self.phaseTimer = cfg.Match.KickoffResetSeconds
+	self:pushEvent({
+		type = "goal_reset",
+		scorer = self.lastScorer,
+		team = conceding,
+		seconds = cfg.Match.KickoffResetSeconds,
+		radius = cfg.Match.KickoffProtectRadius,
+		scores = copyScores(self.scores),
+		matchNumber = self.matchNumber,
+	})
+end
+
+-- Server-authoritative shield: players are frozen at their reset spots and
+-- pushed out of the protected circle if anything placed them inside it.
+local function updateKickoffReset(self: any, dt: number)
+	self.phaseTimer -= dt
+	local radius = self.config.Match.KickoffProtectRadius + 0.4
+	for _, id in ipairs(self.order) do
+		local e = self.entities[id]
+		if e then
+			e.inputX = 0
+			e.inputZ = 0
+			e.vx = 0
+			e.vz = 0
+			local d = math.sqrt(e.x * e.x + e.z * e.z)
+			if d < radius then
+				if d < 1e-3 then
+					e.x = -attackDirection(e.team) * radius
+					e.z = 0
+				else
+					e.x = e.x / d * radius
+					e.z = e.z / d * radius
+				end
+			end
+		end
+	end
+	if self.phaseTimer <= 0 then
+		local cfg = self.config
+		local conceding = self.kickoffTeam
+		self.ball.x = 0
+		self.ball.z = 0
+		local receiver = lowestSlotEntity(self, conceding)
+		if receiver then
+			giveBall(self, receiver, "kickoff")
+			self.ball.graceUntil = self.now + cfg.Ball.InitialStealGrace
+		end
+		self.phase = "Playing"
+		self.phaseTimer = self.clock
+		self:pushEvent({
+			type = "kickoff",
+			team = conceding,
+			clock = self.clock,
+			matchNumber = self.matchNumber,
+		})
+	end
 end
 
 -- ---------------------------------------------------------- playing tick ----
@@ -1175,20 +1258,13 @@ function MatchSim:update(dt: number): { any }
 		end
 	elseif self.phase == "Playing" then
 		updatePlaying(self, dt)
-	elseif self.phase == "GoalPause" then
+	elseif self.phase == "GoalCelebration" then
 		self.phaseTimer -= dt
 		if self.phaseTimer <= 0 then
-			local conceding = otherTeam(self.lastScorer or self.kickoffTeam)
-			self:resetPositions(conceding)
-			self.phase = "Playing"
-			self.phaseTimer = self.clock
-			self:pushEvent({
-				type = "kickoff",
-				team = conceding,
-				clock = self.clock,
-				matchNumber = self.matchNumber,
-			})
+			startKickoffReset(self)
 		end
+	elseif self.phase == "KickoffReset" then
+		updateKickoffReset(self, dt)
 	elseif self.phase == "MatchOver" then
 		self.phaseTimer -= dt
 		if self.phaseTimer <= 0 then
@@ -1248,6 +1324,16 @@ function MatchSim:getSnapshot()
 		matchEndReason = self.matchEndReason,
 		kickoffTeam = self.kickoffTeam,
 		lastScorer = self.lastScorer,
+		-- Goal celebration / kickoff reset state (server-owned, synced).
+		goalReset = {
+			celebrating = self.phase == "GoalCelebration",
+			active = self.phase == "KickoffReset",
+			remaining = math.max(0, self.phaseTimer),
+			seconds = cfg.Match.KickoffResetSeconds,
+			radius = cfg.Match.KickoffProtectRadius,
+			scorer = self.lastScorer,
+			kickoffTeam = otherTeam(self.lastScorer or self.kickoffTeam),
+		},
 		ball = {
 			x = ball.x,
 			z = ball.z,

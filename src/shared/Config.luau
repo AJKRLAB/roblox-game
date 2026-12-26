@@ -133,7 +133,12 @@ Config.Match = {
 
 	-- PROVISIONAL (O-10): short, readable pauses.
 	CountdownSeconds = 3,
-	GoalPauseSeconds = 2,
+	-- Goal celebration & kickoff reset (Master Specification §15):
+	-- Playing -> GoalCelebration -> KickoffReset (protected centre, fixed
+	-- countdown) -> Playing. All timing is server-owned and sent in snapshots.
+	GoalCelebrationSeconds = 1.2,
+	KickoffResetSeconds = 3.0,
+	KickoffProtectRadius = 7.0, -- studs from the centre that stay protected
 	MatchOverSeconds = 6,
 
 	-- PROVISIONAL (O-08): Blue starts; conceding team restarts; alternate each match.
@@ -195,6 +200,21 @@ Config.Matchmaking = {
 Config.Formation = {
 	{ x = 2.5, z = 0 }, -- slot 1: kickoff taker (Blue -2.5 / Red +2.5)
 	{ x = -5, z = -8 }, -- slot 2: advanced forward (Blue +5 / Red -5)
+	{ x = 14, z = 8 }, -- slot 3: deep cover
+	{ x = -14, z = 10 }, -- slot 4: wide outlet
+	{ x = 9, z = -4 }, -- slot 5: central link
+}
+
+-- Kickoff-reset formation (Master Specification §15): positions for a team
+-- attacking toward +X (mirrored in X for the other team). Every spot is on
+-- the team's own half and outside KickoffProtectRadius from the centre, so
+-- the ball at (0, 0) is clear and both teams are spaced fairly.
+-- Uses the same convention as Config.Formation: X is along the team's own
+-- attacking direction (positive = forward), so Blue starts behind the centre
+-- at -X and Red at +X.
+Config.FormationReset = {
+	{ x = 8.5, z = 6 }, -- slot 1: restart taker, pulled back outside the shield and off the centre line so the ball stays visible in the third-person camera
+	{ x = -5, z = -8 }, -- slot 2: advanced forward (outside the shield)
 	{ x = 14, z = 8 }, -- slot 3: deep cover
 	{ x = -14, z = 10 }, -- slot 4: wide outlet
 	{ x = 9, z = -4 }, -- slot 5: central link
@@ -263,6 +283,25 @@ function Config.validate(): { string }
 	end
 	if #Config.Formation < match.MaxTeamSize then
 		table.insert(problems, "Formation must define at least MaxTeamSize slots")
+	end
+	if match.KickoffResetSeconds <= 0 or match.GoalCelebrationSeconds < 0 then
+		table.insert(problems, "Match.GoalCelebrationSeconds / KickoffResetSeconds are invalid")
+	end
+	if match.KickoffProtectRadius <= 0 then
+		table.insert(problems, "Match.KickoffProtectRadius must be > 0")
+	end
+	if Config.FormationReset then
+		if #Config.FormationReset < match.MaxTeamSize then
+			table.insert(problems, "FormationReset must define at least MaxTeamSize slots")
+		end
+		for _, spot in ipairs(Config.FormationReset) do
+			if math.sqrt(spot.x * spot.x + spot.z * spot.z) < match.KickoffProtectRadius + 1 then
+				table.insert(problems, "FormationReset slots must stay outside KickoffProtectRadius + 1")
+				break
+			end
+		end
+	else
+		table.insert(problems, "FormationReset is required for the kickoff reset")
 	end
 	if match.DurationSeconds <= 0 then
 		table.insert(problems, "Match.DurationSeconds must be > 0")

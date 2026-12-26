@@ -130,3 +130,13 @@
 2. Studio Test → Device: phone landscape and portrait in a match — joystick drag, KICK/PASS taps, touch camera drag, scoreboard and button placement; also the hall in phone portrait (list layout).
 3. Studio Test → Local Server with 2 clients: both see each other in the lobby, same mode queue combines, disconnect hands the cat to a bot, match ends → both return to the lobby.
 4. Optional polish from Reference B: richer BALL HUNT logo outline, bot badges on the scoreboard, dust puffs under running feet; optional subtitle backdrop in the hall for contrast against the wall signs.
+
+## 9. UPDATED specification §15 — Goal Celebration & Kickoff Reset (2026-12-26)
+
+- Backup commit `b6d0808` + tag `backup-pre-goal-reset`; file backup `backups/BALL_HUNT_pre_goal_reset_v0.2.0.rbxlx`.
+- New docs: `MASTER_PLAN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`, `TECHNICAL_DOCUMENTATION.md`, `QA_CHECKLIST.md`, `AI_HANDOVER.md`, `KNOWN_ISSUES.md`.
+- Implemented `Playing → GoalCelebration (1.2 s) → KickoffReset (3.0 s, ball at centre, 7-stud server-protected circle, synced countdown) → Playing`; match-ending goal skips the reset; conceding team restarts (O-08). Files: `Config.luau`, `MatchSim.luau`, `Hud.luau`, `WorldRenderer.luau`, `Effects.luau`, `init.client.luau`; tests `tests/spec_goal_reset.luau` + updated specs.
+- Checks: Lune **115 passed, 0 failed**; Rojo build **463,265 bytes**, SHA-256 `280d13de2fbb8a3ef3d5f41897ee2cbf6df3b28cbc76c0923725c5a5a0148d94`.
+- Studio Play Solo (PC, 2026-12-26, log `0.751.0.7511605_20261226T123541Z_Studio_34286_last.log` for the first run, new build re-run log `0.751.0.7511605_20261226T130938Z_Studio_0798D_last.log`): goal sequence seen — GOAL! + RED SCORED!, 3s→2s→1s, "No one can reach the ball!", cyan shield, score 0–1, resume at 1:54. Evidence: `docs/media/stage3_9/stage10_goal_reset_preview.png`, `stage10_goal_celebration.png`.
+- Design preview requested from owner; 10-minute rule → reference-locked version kept (see `PROGRESS_LOG.md`).
+- Still NOT RUN: Local Server multi-client, phone match/portrait, performance profile, result→lobby re-capture, live published place.

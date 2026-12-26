@@ -1,13 +1,13 @@
 # BALL HUNT — Architecture & Controls
 
-> Concise architecture and controls document required by the Master Prompt v2. Updated 2026-12-26 (Stages 0–8 built, Stage 9 partly done).
+> Concise architecture and controls document required by the Master Prompt v2. Updated 2026-12-26 (Stages 0–8 built, Goal Celebration & Kickoff Reset added, Stage 9 partly done). Full current detail: `TECHNICAL_DOCUMENTATION.md`.
 
 ## Architecture (current)
 
 - **Shared (`src/shared`)**: pure-Luau modules, no Roblox APIs, unit-tested with Lune.
   - `Config.luau` (v0.2.0) — single source of tunables: Arena (160×96, 20×12 tiles of 8, stadium origin z=1600), third-person Camera (Match/Lobby/Hall/Menu), Movement, Ball incl. Kick tunables, Match (team sizes 1..5), Lobby (bounds/spawn/portal), Hall (origin z=220), Matchmaking (modes 1..5, bot backfill 8 s, `" [BOT]"` suffix, sync rates), Runtime, Formation, Bots.
   - `Theme.luau` — palette, team colours, fonts, UI colours.
-  - `MatchSim.luau` — authoritative 2D (X/Z) match rules/simulation incl. `requestKick` (loose long kick, cooldown, attribution window, kick goals); snapshot fields `kicked`/`kickerId`/`kickerTeam`/`arc`.
+  - `MatchSim.luau` — authoritative 2D (X/Z) match rules/simulation incl. `requestKick` (loose long kick, cooldown, attribution window, kick goals); snapshot fields `kicked`/`kickerId`/`kickerTeam`/`arc`; Goal Celebration & Kickoff Reset phases `GoalCelebration` (1.2 s) and `KickoffReset` (3.0 s, ball at centre, 7-stud server-enforced protected circle, `FormationReset` spots, `goal_reset` event, snapshot `goalReset`).
   - `BotBrain.luau` — pure bot decision logic.
   - `CameraMath.luau` — third-person orbit math: `orbitOffset`, `pose`, camera-relative `moveVector`, `clampPitch`, `followAlpha`, `aimPoint`, `defaultMatchYawDeg`.
   - `LobbyLogic.luau` — lobby/hall movement: bounds clamp, normalised step, portal trigger test, hall-local ↔ world conversion.
@@ -24,8 +24,8 @@
   - `init.client.luau` — boot error overlay, remote wiring, phase switch (menu/lobby/hall/match), input loop, camera target, match events → HUD/effects.
   - `MenuGui.luau` — main menu (BALL HUNT wordmark + ball, hero cats, Play / Settings / Profile, tagline); Settings (sound, sensitivity, invert Y) and Profile (name, session stats).
   - `ModeSelectGui.luau` — matchmaking hall overlay: title, subtitle, five mode cards (1v1–5v5) with cat faces, queue counts/status, JOIN/LEAVE queue, BACK TO PLAZA; landscape row or portrait list; header sits below the Roblox top bar.
-  - `Hud.luau` — scoreboard with cat faces + scores + timer, announcements, touch joystick + KICK/PASS buttons, PC hints, queue pill, toast, result overlay.
-  - `WorldRenderer.luau` — pixel-art billboards for lobby/hall cats (local "YOU" + others; name tags hidden in the hall) and match cats + ball; animation from snapshots/events.
+  - `Hud.luau` — scoreboard with cat faces + scores + timer, announcements, GOAL! / `<TEAM> SCORED!` / `3s` countdown / "No one can reach the ball!" overlay driven by the server snapshot, touch joystick + KICK/PASS buttons, PC hints, queue pill, toast, result overlay.
+  - `WorldRenderer.luau` — pixel-art billboards for lobby/hall cats (local "YOU" + others; name tags hidden in the hall) and match cats + ball; animation from snapshots/events; cyan goal shield (ring + glow + ForceField wall, 3 non-colliding parts) shown only during `KickoffReset`.
   - `CameraController.luau` — third-person camera adapter over `CameraMath` (menu/lobby/hall/match), orbit input, shake.
   - `InputController.luau` — keyboard/mouse/touch, camera-relative move vector, Pass/Kick, joystick + button hit tests.
   - `Effects.luau` — built-in sounds, confetti, floating labels, markers, zone offset for the stadium.
@@ -69,4 +69,4 @@ Deferred: Shop button (D-10), third arrow-up touch button (no jump/sprint mechan
 
 - Stages 0–2: done and committed (`3cd58f6`, `0c2f3bf`); owner approved the cat/ball art.
 - Stages 3–8: implemented; menu, lobby, portal, hall/mode cards, 1v1 match with HUD/KICK/PASS and phone-lobby emulation seen in Studio Play Solo (PC, 2026-12-25).
-- Stage 9: published-sprite fallback fix (verified under forced fallback in Studio); hall header/name-tag fix confirmed in Studio Play Solo on desktop 2026-12-26 (`docs/media/stage3_9/stage5_hall_after_header_fix.png`); hall portrait layout re-check, touch match, Local Server multi-client and live published place NOT RUN.
+- Stage 9: published-sprite fallback fix (verified under forced fallback in Studio); hall header/name-tag fix confirmed in Studio Play Solo on desktop 2026-12-26 (`docs/media/stage3_9/stage5_hall_after_header_fix.png`); Goal Celebration & Kickoff Reset (UPDATED PDF §15) implemented, 115/115 Lune tests, Studio Play Solo PASS 2026-12-26 (`docs/media/stage3_9/stage10_goal_reset_preview*.png`); hall portrait layout re-check, touch match, Local Server multi-client, performance profiling and live published place NOT RUN.

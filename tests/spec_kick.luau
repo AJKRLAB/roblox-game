@@ -134,13 +134,13 @@ test("A kicked ball crossing the opponent goal line scores once for the kicker's
 	t.equal(goals[1].viaKick, true)
 	t.equal(sim.scores.Blue, 1)
 	t.equal(sim.scores.Red, 0)
-	t.equal(sim.phase, "GoalPause")
-	-- No double scoring while the ball is parked during GoalPause.
+	t.equal(sim.phase, "GoalCelebration")
+	-- No double scoring while the ball is parked during the celebration/reset.
 	local pauseEvents = H.step(sim, 0.8)
 	t.equal(H.count(pauseEvents, "goal"), 0, "no second goal for the same kick")
 	t.equal(sim.scores.Blue, 1)
-	-- After the pause the conceding team restarts; attribution is gone.
-	local afterEvents = H.step(sim, Config.Match.GoalPauseSeconds + 0.5)
+	-- After the celebration and kickoff reset the conceding team restarts; attribution is gone.
+	local afterEvents = H.step(sim, Config.Match.GoalCelebrationSeconds + Config.Match.KickoffResetSeconds + 0.5)
 	t.equal(H.count(afterEvents, "goal"), 0)
 	t.equal(sim.scores.Red, 0)
 	t.equal(sim.phase, "Playing")

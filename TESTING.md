@@ -214,3 +214,27 @@ Logs: Studio server log lines `[BallHunt] server ready (v0.2.0) — 2107 world i
   - Observed in `docs/media/stage3_9/stage5_hall_after_header_fix.png` (cropped and zoomed to inspect the top area): Roblox top-bar icons end at about y=255 of the window; the Back button and "MATCHMAKING HALL" title start at about y=295 and the subtitle at about y=328, so all three are clear of the top bar. No "YOU" tag is drawn anywhere in the hall. The blue cat stands on the hall floor between the wall signs and the mode cards and covers no card. All five mode cards, queue counts (0/2 … 0/10) and JOIN QUEUE buttons are readable.
   - Minor: the subtitle line sits over the 3D hall wall sign text in the background, so contrast there is a little noisy (text is still on top and readable). Not changed.
   - Not re-checked: portrait/list layout on a phone emulation or device.
+
+## T-012 — Goal Celebration & Kickoff Reset (UPDATED PDF §15), 2026-12-26
+
+Build: `build/BALL_HUNT.rbxlx` 463,265 bytes, SHA-256 `280d13de2fbb8a3ef3d5f41897ee2cbf6df3b28cbc76c0923725c5a5a0148d94`. Studio 0.751.0.7511605, Play Solo, PC window 1280×697.
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| Lune suite after goal reset changes | all pass | **115 passed, 0 failed** | PASS |
+| Goal awarded once; score updates on the goal event and in the snapshot | 1 point | 1 point, `goal` event + `scores` in snapshot | PASS (auto + Studio: 0–1 after Red goal) |
+| Phase order `Playing → GoalCelebration → KickoffReset → Playing` | exact order, one `goal_reset` per goal | matches (`spec_goal_reset`) | PASS (auto + Studio) |
+| Celebration: GOAL! banner + team message | visible | `GOAL!` (red tint) + `RED SCORED!`, confetti, 1:55 clock frozen | PASS (Studio, `gu_60.png` → saved preview) |
+| Ball moved to centre, zero velocity, no carrier | (0,0) | `spec_goal_reset` asserts `ball.x/z = 0`, carrier nil | PASS (auto); Studio shield frame shows ball at centre under the shield |
+| 3 s countdown synchronised from the server snapshot | 3 → 2 → 1 | Studio frames show `3s`, `2s`, `1s` with "No one can reach the ball!"; `spec_goal_reset` checks `goalReset.remaining` starts at 3 and falls to ~1.5 after 1.5 s | PASS (Studio + auto) |
+| Shield: cyan circular protected zone at centre | visible during reset only | cyan glowing circle/wall visible during reset frames, hidden in celebration and after resume | PASS (Studio frames) |
+| Players cannot enter circle or use ball during reset | blocked | server freezes inputs, clamps every cat to ≥ radius + 0.4, pushes a teleported cat out, rejects pass/kick, scoring code not reached (`spec_goal_reset`) | PASS (auto); Studio shows both cats at reset spots outside the circle |
+| Fair reset positions for 1v1–5v5 | mirrored, spaced | `spec_goal_reset` checks mirrored X/Z, ≥ radius + 0.4 from centre, pairwise ≥ 2 studs for all 5 sizes | PASS (auto) |
+| Resume: protection removed, conceding team restarts, clock resumes | Playing, ball to conceding slot 1 | `spec_goal_reset`, `spec_rules`; Studio frame at 1:54 shows KICK/PASS available, score 0–1, play resumed | PASS (Studio + auto) |
+| Repeated goals for both teams | each goal resets correctly | `spec_goal_reset` (Blue, Red, Red, Blue) | PASS (auto) |
+| Match-ending goal skips reset | MatchOver only | `spec_goal_reset` | PASS (auto); Studio 0–3 goal went straight to result overlay |
+| Roster replace / late join during reset | no freeze, no duplicate ball | `spec_goal_reset` | PASS (auto); runtime multi-client NOT RUN |
+| Studio Output errors from game scripts | none | log has only Roblox built-in errors (HttpTraceError 400 / telemetry); `[BallHunt] server ready (v0.2.0) — 2107 world instances`, `[BallHunt] client ready`, `[BallHunt] match started mode=1v1 players=1`, `[BallHunt] match ended mode=1v1` | PASS |
+| Multi-client Local Server (2 clients see same countdown/score/positions) | consistent | not run | NOT RUN |
+| Phone/tablet touch match + portrait goal overlay | usable | not run | NOT RUN |
+| Published place with this build | works live | owner-only publish not done | NOT RUN |

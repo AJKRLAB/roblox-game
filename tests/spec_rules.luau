@@ -17,7 +17,7 @@ local function countdownOverride(values)
 end
 
 test("Blue scores at +X, conceding Red restarts, and positions reset", function(t)
-	local overrides = countdownOverride({ GoalPauseSeconds = 2.0 })
+	local overrides = countdownOverride({ GoalCelebrationSeconds = 0.2, KickoffResetSeconds = 0.5 })
 	local sim = H.startPlaying(overrides, 3)
 	local b1 = sim.entities.B1
 	local scoreX = Config.scoreLineX()
@@ -43,29 +43,63 @@ test("Blue scores at +X, conceding Red restarts, and positions reset", function(
 	t.equal(goals[1].matchNumber, 1)
 	t.equal(sim.scores.Blue, 1)
 	t.equal(sim.lastScorer, "Blue")
-	t.equal(sim.phase, "GoalPause")
-	t.isNil(sim.ball.carrierId, "ball is parked during GoalPause")
-	t.equal(sim:getSnapshot().phase, "GoalPause")
+	t.equal(sim.phase, "GoalCelebration", "goal starts the celebration phase")
+	t.isNil(sim.ball.carrierId, "ball is parked during GoalCelebration")
+	local snap = sim:getSnapshot()
+	t.equal(snap.phase, "GoalCelebration")
+	t.equal(snap.goalReset.celebrating, true)
+	t.equal(snap.goalReset.scorer, "Blue")
 
-	-- Clock does not run during the goal pause.
+	-- Clock does not run during the celebration or the kickoff reset.
 	local clockAtPause = sim.clock
-	events = H.step(sim, 1.0, nil, events)
-	t.equal(sim.phase, "GoalPause")
-	t.near(sim.clock, clockAtPause, 1e-9, "clock frozen during GoalPause")
+	events = H.step(sim, 0.25, nil, events)
+	t.equal(sim.phase, "KickoffReset", "celebration ends in the protected kickoff reset")
+	t.near(sim.clock, clockAtPause, 1e-9, "clock frozen during goal reset")
+	local resetEv = H.ofType(events, "goal_reset")
+	t.equal(#resetEv, 1, "one goal_reset event")
+	t.equal(resetEv[1].seconds, 0.5)
 
-	-- After the pause the conceding team (Red) restarts with the ball.
-	events = H.step(sim, 1.1, nil, events)
+	-- Ball is at the centre and both teams wait outside the protected circle.
+	local snapReset = sim:getSnapshot()
+	t.equal(snapReset.goalReset.active, true)
+	t.ok(snapReset.goalReset.remaining > 0, "countdown is running")
+	t.near(sim.ball.x, 0, 1e-9, "ball moved to centre X")
+	t.near(sim.ball.z, 0, 1e-9, "ball moved to centre Z")
+	t.isNil(sim.ball.carrierId)
+	local radius = Config.Match.KickoffProtectRadius
+	for _, e in pairs(sim.entities) do
+		local d = math.sqrt(e.x * e.x + e.z * e.z)
+		t.ok(d >= radius + 0.4 - 1e-6, e.id .. " waits outside the protected circle, d=" .. tostring(d))
+		if e.slot == 1 then
+			local side = if e.team == "Blue" then -1 else 1
+			t.ok(e.x * side > 0, e.id .. " (restart taker) waits on its own half")
+		end
+	end
+	-- No passes, kicks or goals during the reset; inputs cannot move cats.
+	t.equal((sim:requestPass("R1")), false)
+	t.equal((sim:requestKick("R1")), false)
+	local r1 = sim.entities.R1
+	local rxBefore, rzBefore = r1.x, r1.z
+	sim:setInput("R1", -1, 0)
+	local resetStep = H.step(sim, 0.2)
+	t.equal(sim.phase, "KickoffReset")
+	t.near(r1.x, rxBefore, 1e-9, "R1 is held outside the circle during the reset")
+	t.near(r1.z, rzBefore, 1e-9)
+	t.equal(H.count(resetStep, "goal"), 0, "no goal can be scored during the reset")
+	events = resetStep
+
+	-- After the 0.5 s countdown the conceding team (Red) restarts with the ball.
+	events = H.step(sim, 0.35, nil, events)
 	local kickoffs = H.ofType(events, "kickoff")
 	t.equal(#kickoffs, 1)
 	t.equal(kickoffs[1].team, "Red", "conceding team restarts")
 	t.equal(sim.phase, "Playing")
 	t.equal(sim.kickoffTeam, "Red")
 	t.equal(sim.ball.carrierId, "R1", "Red slot 1 restarts with the ball")
-	local r1 = sim.entities.R1
-	t.near(r1.x, 2.5, 1e-9, "Red slot 1 at its formation spot")
-	t.near(r1.z, 0, 1e-9)
-	t.near(b1.x, -2.5, 1e-9, "Blue slot 1 reset to its formation spot")
-	t.near(b1.z, 0, 1e-9)
+	t.near(r1.x, 8.5, 1e-9, "Red restarts from its kickoff-reset spot")
+	t.near(r1.z, 6, 1e-9)
+	t.near(b1.x, -8.5, 1e-9, "Blue slot 1 reset outside the circle")
+	t.near(b1.z, 6, 1e-9)
 	t.near(b1.facingX, 1, 1e-9, "Blue faces +X again")
 	t.near(r1.facingX, -1, 1e-9, "Red faces -X")
 	t.equal(sim:getSnapshot().ball.team, "Red")
@@ -73,7 +107,7 @@ test("Blue scores at +X, conceding Red restarts, and positions reset", function(
 end)
 
 test("Red scores only at -X; own-side runs with the ball never score", function(t)
-	local sim = H.startPlaying(countdownOverride({ GoalPauseSeconds = 0.2 }), 3)
+	local sim = H.startPlaying(countdownOverride({ GoalCelebrationSeconds = 0.1, KickoffResetSeconds = 0.2 }), 3)
 	local scoreX = Config.scoreLineX()
 	local r1 = sim.entities.R1
 
@@ -103,15 +137,15 @@ test("Red scores only at -X; own-side runs with the ball never score", function(
 	t.equal(goals[1].scores.Red, 1)
 	t.equal(goals[1].scores.Blue, 0)
 	t.equal(sim.scores.Blue, 0, "Blue gets no points from Red scoring")
-	t.equal(sim.phase, "GoalPause")
+	t.equal(sim.phase, "GoalCelebration")
 
-	events = H.step(sim, 0.3, nil, events)
+	events = H.step(sim, 0.45, nil, events)
 	local kickoffs = H.ofType(events, "kickoff")
 	t.equal(#kickoffs, 1)
 	t.equal(kickoffs[1].team, "Blue", "Blue concedes and restarts")
 	t.equal(sim.phase, "Playing")
 	t.equal(sim.ball.carrierId, "B1")
-	t.near(sim.entities.B1.x, -2.5, 1e-9)
+	t.near(sim.entities.B1.x, -8.5, 1e-9)
 end)
 
 test("steal at your own end does not score; steal at their end can score", function(t)
@@ -130,7 +164,7 @@ test("steal at your own end does not score; steal at their end can score", funct
 	t.equal(sim.scores.Blue, 0)
 
 	-- A Red cat steals on Red's attacking end (-X) while inside the line: goal.
-	local sim2 = H.startPlaying(countdownOverride({ GoalPauseSeconds = 0.2 }), 3)
+	local sim2 = H.startPlaying(countdownOverride({ GoalCelebrationSeconds = 0.1, KickoffResetSeconds = 0.2 }), 3)
 	local scoreX = Config.scoreLineX()
 	H.place(sim2, "B1", -scoreX + 0.4, 0) -- Blue carrier still short of the line
 	H.place(sim2, "R1", -scoreX - 0.05, 0) -- Red cat is already beyond the line
@@ -150,12 +184,13 @@ test("steal at your own end does not score; steal at their end can score", funct
 	t.equal(goals2[1].team, "Red")
 	t.equal(goals2[1].playerId, "R1")
 	t.equal(sim2.scores.Red, 1)
-	t.equal(sim2.phase, "GoalPause")
+	t.equal(sim2.phase, "GoalCelebration")
 end)
 
 test("score limit ends the match and MatchOver restarts with alternating kickoff", function(t)
 	local overrides = countdownOverride({
-		GoalPauseSeconds = 0.2,
+		GoalCelebrationSeconds = 0.1,
+		KickoffResetSeconds = 0.2,
 		MatchOverSeconds = 0.5,
 		ScoreLimit = 2,
 		DurationSeconds = 60,
@@ -181,11 +216,11 @@ test("score limit ends the match and MatchOver restarts with alternating kickoff
 	local scored1, ev1 = redScores()
 	t.equal(scored1, true, "first Red goal")
 	t.equal(H.ofType(ev1, "goal")[1].scores.Red, 1)
-	t.equal(sim.phase, "GoalPause", "not over at 1 of 2")
+	t.equal(sim.phase, "GoalCelebration", "not over at 1 of 2")
 	local evRestart = {}
 	H.advanceUntil(sim, function(evs)
 		return H.count(evs, "kickoff") > 0
-	end, 0.5, 1 / 60, evRestart)
+	end, 0.8, 1 / 60, evRestart)
 	t.equal(sim.phase, "Playing")
 	t.equal(sim.ball.carrierId, "B1", "Blue restarts after conceding")
 
@@ -241,7 +276,8 @@ test("time expiry: 0-0 is a Draw; next match alternates to Red", function(t)
 		DurationSeconds = 0.5,
 		ScoreLimit = 5,
 		MatchOverSeconds = 0.4,
-		GoalPauseSeconds = 0.2,
+		GoalCelebrationSeconds = 0.1,
+		KickoffResetSeconds = 0.2,
 	})
 	local sim = H.startPlaying(overrides, 2)
 	local events = H.step(sim, 0.6)
@@ -277,7 +313,8 @@ test("time expiry: leader at full time wins, even with a lower score limit unmet
 		DurationSeconds = 0.6,
 		ScoreLimit = 5,
 		MatchOverSeconds = 0.4,
-		GoalPauseSeconds = 0.15,
+		GoalCelebrationSeconds = 0.1,
+		KickoffResetSeconds = 0.2,
 	})
 	local sim = H.startPlaying(overrides, 2)
 	-- Blue scores quickly.
@@ -291,12 +328,12 @@ test("time expiry: leader at full time wins, even with a lower score limit unmet
 	end, 0.3, 1 / 60, events)
 	t.equal(scored, true)
 	t.equal(sim.scores.Blue, 1)
-	t.equal(sim.phase, "GoalPause")
+	t.equal(sim.phase, "GoalCelebration")
 
-	-- Let the pause finish, then run out the clock without another goal.
+	-- Let the celebration and reset finish, then run out the clock without another goal.
 	H.advanceUntil(sim, function(evs, s)
 		return H.count(evs, "kickoff") > 0
-	end, 0.5, 1 / 60, events)
+	end, 0.8, 1 / 60, events)
 	t.equal(sim.phase, "Playing")
 	events = {}
 	local ended = H.advanceUntil(sim, function(evs)

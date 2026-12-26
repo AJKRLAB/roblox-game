@@ -1,5 +1,17 @@
 # BALL HUNT — Project Status
 
+> **New docs (UPDATED specification):** `MASTER_PLAN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`, `TECHNICAL_DOCUMENTATION.md`, `QA_CHECKLIST.md`, `AI_HANDOVER.md`, `KNOWN_ISSUES.md`. This file keeps the detailed history and the honest status.
+
+## Goal Celebration & Kickoff Reset — §15 of the UPDATED PDF (2026-12-26)
+
+- **Gap found in audit:** old goal flow was `GoalPause` (2 s, ball parked where it was); no centre reset, no protected circle, no countdown, no `GoalCelebration`/`KickoffReset` phases.
+- **Implemented:** `Config` (1.2 s celebration, 3.0 s reset, 7-stud protect radius, `FormationReset`); `MatchSim` (`Playing → GoalCelebration → KickoffReset → Playing`, server timer, ball at centre, cats frozen and pushed outside the circle, `goal_reset` event, snapshot `goalReset`); `Hud` (GOAL!, "BLUE/RED SCORED!", `3s` countdown, "No one can reach the ball!"); `WorldRenderer` (cyan shield: ring + glow + ForceField wall, 3 parts, no collision); `Effects` (countdown ticks); `init.client` (banner driven by the snapshot).
+- **Unit tests:** `tests/spec_goal_reset.luau` (6 tests) + updates to rules/kick/bots/config; **115 passed, 0 failed**.
+- **Build:** `build/BALL_HUNT.rbxlx`, 463,265 bytes, SHA-256 `280d13de…0148d94`.
+- **Studio Play Solo (PC, 2026-12-26):** PASS for the visible sequence — GOAL! banner + "RED SCORED!", score 0–1, `3s → 2s → 1s` countdown with "No one can reach the ball!", cyan shield at centre, both cats at reset spots, play resumes at 1:54 with the ball at the conceding side. Evidence: `docs/media/stage3_9/stage10_goal_reset_preview*.png`; log `0.751.0.7511605_20261226T123541Z_Studio_34286_last.log` (`[BallHunt] server ready (v0.2.0) — 2107 world instances`, `[BallHunt] client ready`, `[BallHunt] match started mode=1v1 players=1`, `[BallHunt] match ended mode=1v1`; no game script errors).
+- **Design preview:** shown in the preview screenshot; owner response pending (10-minute rule → reference-locked version kept).
+- **NOT verified:** multi-client, touch match, phone portrait/tablet, result→lobby in newest build, audible sound, performance profiling, live published place.
+
 ## Published sprite bug (2026-12-25)
 
 ### Original problem
@@ -54,10 +66,10 @@
 
 Stages 0–8 are built (menu, 3D lobby + portal, matchmaking hall with 1v1–5v5 mode cards, 160×96 stadium, third-person camera, kick/pass HUD, animations, sprites). Studio Play Solo evidence is in `docs/media/stage3_9/` (PC) and `docs/media/stage2_art/` (art). Lune tests: 110 passed, 0 failed. Not verified: touch controls in a match, Local Server multi-client, real phone, live published place. Full detail, pending tasks and next steps: `PROJECT_PROGRESS.md`.
 
-**Last updated:** 2026-12-26 (hall header/name-tag fix confirmed in Studio Play Solo — see `PROJECT_PROGRESS.md`; published sprite fix from 2026-12-25 below)
-**Current phase:** Published sprite bug fixed in code; automated checks and Rojo build pass; Studio check of the forced-fallback path pending/limited (see below). Published-experience verification is still owner-only.
-**Overall progress:** **≈88%** of planned work verified (effort-weighted estimate; see accounting below)
-**Studio runtime verification:** **Play Solo only** — desktop keyboard mode, single client, 1280×697 client area. Mobile/touch, multi-client and device checks were not performed.
+**Last updated:** 2026-12-26 (Goal Celebration & Kickoff Reset implemented; 115/115 Lune tests; Studio Play Solo verified; see `PROGRESS_LOG.md`)
+**Current phase:** UPDATED-spec implementation done for §15 in code + unit tests + Studio Play Solo; multi-client, mobile match, performance and published checks remain.
+**Overall progress:** **≈90%** of planned work implemented; **≈78%** verified across all required targets (unit tests + Studio Play Solo PC only). Multi-client, touch match, perf profiling and live published checks are NOT verified — see `QA_CHECKLIST.md`.
+**Studio runtime verification:** **Play Solo only** — desktop keyboard mode, single client, 1280×697 window. Mobile/touch, multi-client and device checks were not performed.
 
 ## Progress accounting (2026-12-23, Phase 6 scope — earlier status, Part I)
 

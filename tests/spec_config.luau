@@ -118,7 +118,10 @@ test("Provisional rules are centralised and within sane ranges", function(t)
 	local m = Config.Match
 	local b = Config.Ball
 	t.ok(m.DurationSeconds > 0 and m.ScoreLimit >= 1)
-	t.ok(m.CountdownSeconds >= 0 and m.GoalPauseSeconds >= 0 and m.MatchOverSeconds >= 0)
+	t.ok(m.CountdownSeconds >= 0 and m.GoalCelebrationSeconds >= 0 and m.MatchOverSeconds >= 0)
+	t.equal(m.KickoffResetSeconds, 3, "kickoff reset countdown is 3 seconds")
+	t.ok(m.KickoffProtectRadius > 0, "protected centre radius must be positive")
+	t.ok(#Config.FormationReset >= m.MaxTeamSize, "reset formation has a spot for every slot")
 	t.ok(b.PassFlightSeconds > 0 and b.PassSpeed > 0)
 	t.ok(b.StealRadius > 0 and b.StealGraceSeconds >= 0)
 	t.ok(b.CatchRadius > 0 and b.InterceptRadius > 0 and b.LoosePickupRadius > 0)

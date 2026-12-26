@@ -76,6 +76,8 @@ function WorldRenderer.new(callbacks: { [string]: any }?)
 	self.ballEntity = nil
 	self.selfId = nil
 	self.ballHop = 0
+	self.shield = nil
+	self.shieldActive = false
 	return self
 end
 
@@ -125,7 +127,73 @@ end
 function WorldRenderer:clearAll()
 	self:clearEntities()
 	self:clearBall()
+	self:updateGoalShield(false, nil)
 	self.zone = "none"
+end
+
+-- Glowing cyan protected circle around the centre ball during KickoffReset
+-- (Master Specification §15). Client-side visual only: the server freezes the
+-- players and blocks the ball, so this never decides gameplay.
+function WorldRenderer:_ensureShield()
+	if self.shield then
+		return self.shield
+	end
+	local origin = Config.Arena.Origin
+	local folder = Instance.new("Folder")
+	folder.Name = "BallHuntGoalShield"
+	folder.Parent = workspace
+	local function make(name: string, yLift: number, color: Color3, material: Enum.Material)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Material = material
+		p.Color = color
+		p.Transparency = 1
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		-- Cylinder axis is X; rotate it so the disc lies flat (axis -> Y).
+		p.CFrame = CFrame.new(origin.x, origin.y + yLift, origin.z) * CFrame.Angles(0, 0, math.rad(90))
+		p.Parent = folder
+		return p
+	end
+	local shield = {
+		folder = folder,
+		ring = make("Ring", 0.18, Color3.fromRGB(82, 228, 255), Enum.Material.Neon),
+		inner = make("InnerGlow", 0.08, Color3.fromRGB(150, 240, 255), Enum.Material.Neon),
+		wall = make("Wall", 1.7, Color3.fromRGB(82, 228, 255), Enum.Material.ForceField),
+	}
+	self.shield = shield
+	return shield
+end
+
+function WorldRenderer:updateGoalShield(active: boolean, radius: number?)
+	if not active and not self.shield then
+		self.shieldActive = false
+		return
+	end
+	local shield = self:_ensureShield()
+	self.shieldActive = active == true
+	if not active then
+		shield.ring.Transparency = 1
+		shield.inner.Transparency = 1
+		shield.wall.Transparency = 1
+		return
+	end
+	local r = math.max(2, radius or Config.Match.KickoffProtectRadius)
+	local d = r * 2
+	-- Size.X is the cylinder length (its Y axis after the rotation).
+	shield.ring.Size = Vector3.new(0.35, d, d)
+	shield.inner.Size = Vector3.new(0.1, d - 0.7, d - 0.7)
+	shield.wall.Size = Vector3.new(3.2, d, d)
+	shield.inner.Transparency = 0.78
+	-- Soft padlock edge look: a thin outer ring stays crisp while the inner
+	-- glow and the ForceField wall pulse lightly in render().
+	shield.ring.Transparency = 0.1
+	shield.wall.Transparency = 0.88
 end
 
 function WorldRenderer:setZone(zone: string)
@@ -330,6 +398,11 @@ function WorldRenderer:applyMatchSnapshot(payload: any, selfId: string)
 		self.ballHop = hop
 		self.ballEntity:setBallFrame(frameName)
 	end
+
+	-- Protected circle: on only while the server snapshot says KickoffReset.
+	local gr = snap.goalReset
+	local shieldOn = snap.phase == "KickoffReset" and gr ~= nil and gr.active == true
+	self:updateGoalShield(shieldOn, gr and gr.radius or nil)
 end
 
 -- ------------------------------------------------------------- actions ------
@@ -393,6 +466,12 @@ function WorldRenderer:render(camCFrame: CFrame, dt: number)
 			entity:setFacingDot(dot)
 			entity:update(dt)
 		end
+	end
+
+	if self.zone == "match" and self.shieldActive and self.shield then
+		local pulse = 0.5 + 0.5 * math.sin(os.clock() * 5.5)
+		self.shield.ring.Transparency = 0.04 + 0.14 * pulse
+		self.shield.wall.Transparency = 0.84 + 0.08 * pulse
 	end
 
 	if self.zone == "match" and self.ballEntity then

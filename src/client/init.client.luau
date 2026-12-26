@@ -431,7 +431,8 @@ RemoteMatchEvent.OnClientEvent:Connect(function(event: any)
 		if event.team then
 			world:celebrateTeam(event.team)
 		end
-		hud:flashAnnounce("GOAL!", if event.team == "Red" then Color3.fromRGB(255, 150, 140) else Color3.fromRGB(150, 204, 255), 1.6)
+		-- The GOAL! banner and the KickoffReset countdown are drawn by the HUD
+		-- from the server snapshot, so they never run on a local timer.
 		camCtrl:pulseShake(0.38, 0.3)
 		if event.playerId == selfId then
 			stats.goals += 1

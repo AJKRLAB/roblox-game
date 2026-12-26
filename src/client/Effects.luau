@@ -36,6 +36,7 @@ function Effects.new(config: any, theme: any, localId: string)
 	self.localId = localId
 	self.destroyed = false
 	self.lastCountdown = nil
+	self.lastResetCount = nil
 	self.lastBounceSound = 0
 	self.trail = nil
 	self.soundEnabled = true
@@ -258,6 +259,18 @@ function Effects:onSnapshot(snap: any)
 	else
 		self.lastCountdown = nil
 	end
+	-- Synced 3-2-1 ticks during the protected kickoff reset (server snapshot).
+	if snap.phase == "KickoffReset" then
+		local n = math.max(1, math.ceil((snap.phaseRemaining or 0) - 0.001))
+		if n ~= self.lastResetCount then
+			self.lastResetCount = n
+			if n <= 5 then
+				self:playSound("countdown")
+			end
+		end
+	else
+		self.lastResetCount = nil
+	end
 end
 
 function Effects:handleEvent(event: any)
@@ -298,6 +311,8 @@ function Effects:handleEvent(event: any)
 		self:playSound("goalCheer")
 		self:flash(event.team)
 		self:confetti(event.team)
+	elseif kind == "goal_reset" then
+		self:playSound("kickoff")
 	elseif kind == "match_end" then
 		self:playSound("final")
 		if event.winner == "Blue" or event.winner == "Red" then

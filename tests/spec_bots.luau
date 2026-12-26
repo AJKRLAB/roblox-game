@@ -66,10 +66,10 @@ test("BotBrain: bots idle unless the phase is Playing", function(t)
 	brain:update(sim, 1 / 60)
 	t.equal(sim.entities.B1.inputX, 0, "Countdown: bot inputs are cleared")
 	t.equal(sim.entities.B1.inputZ, 0)
-	sim.phase = "GoalPause"
+	sim.phase = "GoalCelebration"
 	sim:setInput("R2", -1, 0.5)
 	brain:update(sim, 1 / 60)
-	t.equal(sim.entities.R2.inputX, 0, "GoalPause: bot inputs are cleared")
+	t.equal(sim.entities.R2.inputX, 0, "GoalCelebration: bot inputs are cleared")
 	t.equal(sim.entities.R2.inputZ, 0)
 	sim.phase = "MatchOver"
 	sim:setInput("B3", 0, 1)
@@ -267,7 +267,7 @@ local function runBotMatch(t, teamSize, maxSeconds, label, minGoals)
 	else
 		t.equal(firstEnd.winner, "Draw")
 	end
-	t.ok(firstMatchSeconds <= cfg.Match.CountdownSeconds + cfg.Match.DurationSeconds + (firstEnd.scores.Blue + firstEnd.scores.Red) * cfg.Match.GoalPauseSeconds + 0.1,
+	t.ok(firstMatchSeconds <= cfg.Match.CountdownSeconds + cfg.Match.DurationSeconds + (firstEnd.scores.Blue + firstEnd.scores.Red) * (cfg.Match.GoalCelebrationSeconds + cfg.Match.KickoffResetSeconds) + 0.1,
 		label .. ": match 1 must not outlast countdown + clock + goal pauses")
 	t.ok(counts.goal >= (minGoals or 1), label .. ": at least " .. tostring(minGoals or 1) .. " goal(s) scored by bots, got " .. tostring(counts.goal))
 	t.ok(counts.pass >= 1, label .. ": bots passed the ball at least once, got " .. tostring(counts.pass))
@@ -303,7 +303,7 @@ test("Full bot-only match at default clock (120s) ends within regulation", funct
 	H.addTeams(sim, Config.Match.TeamSize, true)
 	local brain = BotBrain.new(sim.config)
 	local endEvent = nil
-	for _ = 1, math.floor((Config.Match.DurationSeconds + 15) / (1 / 60)) do
+	for _ = 1, math.floor((Config.Match.DurationSeconds + 60) / (1 / 60)) do
 		brain:update(sim, 1 / 60)
 		for _, ev in ipairs(sim:update(1 / 60)) do
 			if ev.type == "match_end" then
