@@ -74,6 +74,7 @@ See `KNOWN_ISSUES.md` (K-01…K-17): live place unverified (owner), multi-client
 | Builds/backups | `build/BALL_HUNT.rbxlx` (gitignored, currently Studio-saved 543,270 B); `backups/` (3 rbxlx) |
 | Studio evidence | `docs/media/stage3_9/` (latest, incl. `stage10_*.png` goal reset), `docs/media/stage2_art/`, older `docs/media/` |
 | Docs | `AI_HANDOVER.md`, `PROJECT_STATUS.md`, `IMPLEMENTATION_PLAN.md`, `MASTER_PLAN.md`, `PROGRESS_LOG.md`, `QA_CHECKLIST.md`, `TECHNICAL_DOCUMENTATION.md`, `KNOWN_ISSUES.md`, `DECISIONS.md`, `README.md` + historical (`WORK_LOG.md`, `TESTING.md`, `PROJECT_PLAN.md`, `PROJECT_PROGRESS.md`, `HANDOFF.md`, `ARCHITECTURE_AND_CONTROLS.md`) |
+| Reference images (UPDATED PDF) | `docs/reference/updated_pdf/` — `p01_logo_BALL_HUNT.png`, `p09_ref1_asset_sheet.png`, `p10_ref2_concept_overview.png`, `p11_ref3_game_overview.png`, `p12_ref4_sprite_set_hud.png`, `p13_ref5_roblox_journey.png`, `p14_ref6_logo.png`, `p16_s15_goal_celebration_preview.png` |
 
 Temporary Studio-automation PowerShell helpers used in earlier sessions live outside the repo in `C:\Users\pcuse\AppData\Local\Temp\opencode\*.ps1` (not guarantees; re-create if missing).
 

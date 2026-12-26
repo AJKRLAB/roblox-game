@@ -33,6 +33,7 @@
 ### Documentation updated (this session)
 - Rewrote to the verified current state: `PROJECT_STATUS.md`, `IMPLEMENTATION_PLAN.md` (Phases 0–11 with tasks, priorities, dependencies, acceptance criteria, audit gap report), `MASTER_PLAN.md` (six references + §15 mapping, per-screen visual blueprint, approval protocol), `PROGRESS_LOG.md` (this entry), `QA_CHECKLIST.md`, `TECHNICAL_DOCUMENTATION.md`, `AI_HANDOVER.md`, `KNOWN_ISSUES.md`, `README.md` (previous README still described the Part-I top-down build).
 - Historical docs left intact: `PROJECT_PLAN.md`, `PROJECT_PROGRESS.md`, `WORK_LOG.md`, `TESTING.md`, `DECISIONS.md`, `HANDOFF.md`, `ARCHITECTURE_AND_CONTROLS.md`, `VISUAL_REDESIGN_PLAN.md`.
+- Added `docs/reference/updated_pdf/` — the 7 UPDATED PDF reference images extracted losslessly (p01/p14 logo, p09 Ref 1, p10 Ref 2, p11 Ref 3, p12 Ref 4, p13 Ref 5, p16 §15 preview) + `README.md` page/file map; referenced from `MASTER_PLAN.md` and `AI_HANDOVER.md` (commit after `7a22ce7`).
 
 ### Design preview / approval record (10-minute rule)
 - This session's document presents the audit + plan and requests approval to start the Phase 3 preview series with **P1 main menu**. No visual design was changed in this session.

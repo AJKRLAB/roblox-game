@@ -9,7 +9,7 @@ BALL HUNT is a bright, friendly Roblox party game: **Blue cats vs Red cats**. Tw
 
 ## 2. Visual source of truth — the six references + §15 preview
 
-All page images were re-extracted from the UPDATED PDF and inspected on 2026-12-26. Extracted copies live in the session temp folder only; the PDF in `C:\Users\pcuse\continue to watch work\` remains the canonical source. Earlier extraction: `docs/reference/`.
+All page images were extracted losslessly from the UPDATED PDF on 2026-12-26 and saved in **`docs/reference/updated_pdf/`** (see its `README.md` for the page/file map). The PDF in `C:\Users\pcuse\continue to watch work\` remains the canonical source. Earlier extraction from the previous PDF: `docs/reference/`.
 
 | Ref | PDF page | Content | Required match | Current status (audit) |
 |---|---|---|---|---|
