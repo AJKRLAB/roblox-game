@@ -11,7 +11,7 @@ BALL HUNT is an existing Roblox game (Luau + Rojo) on branch `3d-redesign` of `h
 - **Implemented and unit tested:** all rules, all 5 modes, matchmaking with `[BOT]` backfill, goal celebration + 3 s protected kickoff reset (new), kick, pass, steal, timer, rematch, pixel-sprite fallback, menu, lobby, hall, HUD.
 - **Verified in Studio Play Solo (PC):** menu, lobby, portal, hall header fix, 1v1 match HUD, forced pixel fallback. Goal reset Studio check: see `PROGRESS_LOG.md` "Studio verification".
 - **Not verified:** multi-client Local Server, touch controls in a match, phone portrait/tablet layouts, result→lobby in the newest build, audible sound, performance profiling, published experience.
-- **Owner-only:** publishing and live verification; push to GitHub (local commits + tag exist; no push made this session).
+- **Owner-only:** publishing and live verification. Git: backup commit `b6d0808` + tag `backup-pre-goal-reset`, feature commit `6912356`; branch `3d-redesign` pushed to `origin` on 2026-12-26.
 
 ## 3. Architecture (short)
 

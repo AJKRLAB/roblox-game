@@ -14,7 +14,7 @@
 ### Backup
 - `git commit b6d0808` "backup before goal celebration & kickoff reset: Stages 3-9 working tree…" and tag `backup-pre-goal-reset`.
 - Copied working place build to `backups/BALL_HUNT_pre_goal_reset_v0.2.0.rbxlx`.
-- Push to `origin` not done in this session (owner can push; local commit + tag is the recoverable backup).
+- Pushed branch `3d-redesign` to `origin` on 2026-12-26 (backup commit `b6d0808`, feature commit `6912356`).
 
 ### Plan and documentation
 - Created: `MASTER_PLAN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`, `TECHNICAL_DOCUMENTATION.md`, `QA_CHECKLIST.md`, `AI_HANDOVER.md`, `KNOWN_ISSUES.md`.
@@ -55,3 +55,6 @@ Files modified:
 
 ### Next task
 - Multi-client Local Server test (2 clients) for the goal reset and mode queues; then touch/phone match test; then owner private publish + live check.
+
+### Feature commit
+- `6912356` — goal celebration & kickoff reset (UPDATED spec §15), tests 115/115, plan and QA docs; pushed to `origin/3d-redesign`.
