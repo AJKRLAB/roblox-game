@@ -1,21 +1,21 @@
 # BALL HUNT — Technical Documentation
 
-> Deeper detail: `ARCHITECTURE_AND_CONTROLS.md`, `DECISIONS.md`, `PROJECT_PLAN.md` Part II, `TESTING.md`. This file describes the verified state as of **2026-12-27 Session 3** (visual upgrade + HUD §15 rebuild + Replay + loading screen).
+> Deeper detail: `ARCHITECTURE_AND_CONTROLS.md`, `DECISIONS.md`, `PROJECT_PLAN.md` Part II, `TESTING.md`. This file describes the verified state as of **2026-12-27 Session 4** (second fidelity pass: yellow→orange HUNT logo, orange accents, brighter lighting/stadium/lobby palette, larger shield rebuild, darker teal action buttons, GOAL! streaks/paw chips, compact panels, Replay click verified).
 > Another AI agent: read `AI_HANDOVER.md`, `PROJECT_STATUS.md`, `IMPLEMENTATION_PLAN.md` first.
 
 ## 1. Build and tooling
 
 - Luau on Roblox, source synced with **Rojo 7.8.1** (`default.project.json`), logic tested with **Lune 0.11.2** (pure-Luau modules only).
-- Build: `./tools/bin/rojo.exe build default.project.json -o build/BALL_HUNT.rbxlx` (or `scripts/build.ps1`). Current working tree produces **502,890 bytes**, SHA-256 `6225923648A080E58B5C9FC1BCF19D6636E7BE7E8ABA66ED4569A24F1B74298E`.
+- Build: `./tools/bin/rojo.exe build default.project.json -o build/BALL_HUNT.rbxlx` (or `scripts/build.ps1`). Current working tree produces **511,597 bytes**, SHA-256 `77388DAF2478DAC686BC4BE44AEBBDAF0A3250D2AE17E1BE9DCC31767012552B`.
 - Tests: `./tools/bin/lune.exe run tests/run` (or `scripts/test.ps1`) → compiles every `src/**/*.luau` and `viewer/src` file, then runs 10 spec files → **115 passed, 0 failed** on 2026-12-27.
 - Studio used for evidence: 0.751.0.7511605 (`version-f5b76192db064e09`). No external services, no uploaded assets, no DataStores.
-- Startup log on current build: `[BallHunt] server ready (v0.2.0) - 2729 world instances`.
+- Startup log on current build: `[BallHunt] server ready (v0.2.0) - 3241 world instances`.
 
 ## 2. Folder map (27 source modules + tests)
 
 | Path | ≈Lines | Role |
 |---|---|---|
-| `src/shared/Config.luau` | 339 | Pure tunables + `validate()`: arena (160×96, tile 8, origin z=1600), camera (menu on stadium backdrop `{0,21,1662}`→`{0,5,1590}`, match 20/11/30), movement, ball, match, goal reset, bots, lobby, hall, matchmaking, `Formation`, `FormationReset`, runtime rates |
+| `src/shared/Config.luau` | ~340 | Pure tunables + `validate()`: arena (160×96, tile 8, origin z=1600), camera (menu on stadium backdrop `{0,21,1662}`→`{0,5,1590}`, match Distance 15.5 / Height 11 / Pitch 30°), movement, ball, match (`ResultSeconds = 6`), goal reset, bots, lobby, hall, matchmaking, `Formation`, `FormationReset`, runtime rates |
 | `src/shared/MatchSim.luau` | 1360 | Pure authoritative X/Z simulation: entities, ball, pass/catch/intercept, kick, steal, scoring, clock, phases, snapshots, events |
 | `src/shared/BotBrain.luau` | 426 | Pure bot AI: chase, support, dodge, pass |
 | `src/shared/CameraMath.luau` | 86 | Pure third-person orbit/follow math |
@@ -25,17 +25,17 @@
 | `src/shared/SpriteAnimator.luau` | 110 | Animation frame selection |
 | `src/shared/Theme.luau` | 118 | Palette, team colors, fonts (legacy `CatRows` palette unused by v2) |
 | `src/spritekit/SpriteFactory.luau` | 462 | Pixel image labels: EditableImage path (`CreateEditableImage` + `WritePixelsBuffer`), pooled GUI `Frame` pixel fallback when blocked (published places), card last resort |
-| `src/spritekit/SpriteEntity.luau` | 314 | Billboard cat/ball sprite entity (part + ImageLabel + shadow) |
-| `src/server/init.server.luau` | 26+ | Disables avatar spawning, sets daytime lighting, boots `MatchService` |
+| `src/spritekit/SpriteEntity.luau` | ~316 | Billboard cat/ball sprite entity (part + ImageLabel + shadow); cat 0.095 studs/px (~4.6×5.5 studs), ball 0.10 studs/px (~4.0×3.4 studs) |
+| `src/server/init.server.luau` | ~50 | Disables avatar spawning, sets bright daytime lighting (ClockTime 12.6, Brightness 2.0, Ambient (96,104,122), OutdoorAmbient (136,148,170), ShadowSoftness 0.35, EnvDiffuse 0.55, EnvSpecular 0.35, ExposureCompensation 0; `Terrain.Clouds` Enabled/Density 0.55/Cover 0.62/white in pcall), boots `MatchService` |
 | `src/server/MatchService.luau` | 734 | Server authority: player records, phases `menu/lobby/hall/queue/match/result`, remotes incl. `Replay`, 60 Hz Heartbeat sim step, 20 Hz snapshot sync, event broadcast, bot replacement, lobby/hall state sync |
-| `src/server/LobbyBuilder.luau` | 582 | 3D lobby plaza (pastel, blossoms, paw banners, portal) + navy Matchmaking Hall geometry |
-| `src/server/StadiumBuilder.luau` | 530 | 3D stadium geometry: checker pitch, goals + nets, boards, stands + crowd, trees/fences |
+| `src/server/LobbyBuilder.luau` | ~590 | 3D lobby plaza (richer palette: tiles (188,168,238)/(170,148,226), grout (104,88,158), grass (86,196,76), leaf (62,190,74), blossoms (255,124,204)/(255,178,228)/(236,84,174), pawn banners, portal) + navy Matchmaking Hall geometry |
+| `src/server/StadiumBuilder.luau` | ~545 | 3D stadium geometry: saturated checker pitch ((74,196,54)/(46,158,46), apron (38,132,46)), goals + nets, boards, six-tier stands ((78,104,214)/(58,80,186)/(112,142,240), `standHalfX=76`, 34 fans/tier, `wallH=12.4`), blue paw banners on white poles at x ±60/±20 (pole 15.5, flag 6.2×9.0), floodlights `towerH=31`, trees/fences |
 | `src/server/BuildUtil.luau` | 142 | Shared world-building helpers |
 | `src/client/init.client.luau` | 633 | Client wiring: remotes, phase transitions, `hideDefaultCoreGui()`, `BallHuntLoading` screen, main loop, input → server |
-| `src/client/MenuGui.luau` | 815 | Main menu (pixel logo, paws, big cats, green Play / navy Settings / Profile; watermark removed), Settings, Profile panels |
-| `src/client/ModeSelectGui.luau` | 678 | Matchmaking Hall overlay, 5 mode cards (landscape row / portrait list), queue state, Back |
-| `src/client/WorldRenderer.luau` | 534 | Lobby/hall sprites, match sprites, ball, client-side goal shield |
-| `src/client/Hud.luau` | 1407 | Split scoreboard + timer capsule, KICK/PASS icon buttons, joystick, queue card, goal overlay, result overlay with Replay, toast |
+| `src/client/MenuGui.luau` | ~825 | Main menu (pixel logo with yellow→orange HUNT gradient (255,240,120)/(255,200,56)/(255,128,24), paws, big cats, orange Play / orange-accent Settings / Profile), Settings + Profile panels (470 tall, close 240×62 at (0.5,0,1,-88), compact profile layout; opening hides menu wash/root) |
+| `src/client/ModeSelectGui.luau` | ~680 | Matchmaking Hall overlay, 5 mode cards (landscape row / portrait list; NEON_FRAME (96,196,255), cards (30,72,172)/(16,42,108)/(8,20,62), inner line (140,220,255)), queue state, Back |
+| `src/client/WorldRenderer.luau` | ~640 | Lobby/hall sprites (name tags only in `phase == "lobby"`), match sprites, ball, client-side goal shield (36-seg Neon outer ring (0,132,214), 24-seg Neon inner ring (74,204,255), 4 Neon paw pads (0,150,222), Neon centre pad (112,228,255), ForceField wall (50,190,255), Smooth `DomeGlass` skin (92,214,255) d*1.03×1.09×1.03; render pulse pad 0.45+0.12p, wall 0.64+0.10p, skin 0.56+0.08p) |
+| `src/client/Hud.luau` | ~1400 | Split scoreboard top bar (blue→navy→red gradient, navy score pill (9,20,52), scores 40s, names TextScaled 25s, possession pips) + centred timer capsule (128×36, mode label hidden, timer 27s `mm:ss`), darker teal action buttons (TEAL_TOP (48,134,146), TEAL_MID (22,86,98), TEAL_BOT (8,46,58), stroke (130,214,224)) with inner rim, joystick, queue card, goal overlay (GOAL! + 4 streak labels + navy paw chips 54×54, toast, 150×54 clock chip, caption, banner min(vw-40, 620s)×110s), result overlay with Replay, toast |
 | `src/client/CameraController.luau` | 259 | Third-person camera adapter (menu/lobby/hall/match phases) |
 | `src/client/InputController.luau` | 256 | Keyboard/mouse (WASD/arrows, Space, E, RMB drag) + touch joystick / buttons / right-half camera drag |
 | `src/client/Effects.luau` | 423 | Built-in sounds, confetti, flash, floating labels, `starBurst()`, trail, countdown ticks |
@@ -46,19 +46,19 @@ Tests (`tests/`): `run.luau`, `helpers.luau`, `spec_config`, `spec_simulation`, 
 
 ## 3. Where each visual screen lives
 
-| Screen / element | Code location | Current structure (2026-12-27) |
+| Screen / element | Code location | Current structure (2026-12-27 Session 4) |
 |---|---|---|
-| Main menu | `src/client/MenuGui.luau` (`_build`/`relayout`, `makeButton`, `makeCat`, settings/profile panels) + `CameraController` menu framing (stadium backdrop) + `LobbyBuilder` world | Pixel-letter `TextLabel` logo "BALL"/"HUNT" with strokes, ball + paw icon labels, tagline, `catsBox` big cats, `buttonsBox` green Play + navy Settings/Profile. Version watermark label removed. |
-| Lobby plaza | `src/server/LobbyBuilder.luau` `buildLobby`, `Config.Lobby`, `Config.Camera.Lobby`, HUD zone hint in `Hud.luau` | Pastel tiled plaza, cherry-blossom trees, paw banners, BALL HUNT billboard, glowing arched PLAY portal, waiting pill `Waiting for players... n/10` + caption `Walk into the glowing PLAY portal!`. |
-| Hall / mode select | `src/server/LobbyBuilder.luau` `buildHall` + `src/client/ModeSelectGui.luau` | Overlay: navy trophy header "Select Match Mode", five bordered cards (Duel, Double Up, Triple Threat, Quad Squad, Full House) with cat faces/counts/status, JOIN QUEUE / LEAVE QUEUE / IN ANOTHER QUEUE, red Back; no 3D signage overlap. 3D backdrop is minimal navy stripes (refinement optional). |
-| Stadium | `src/server/StadiumBuilder.luau`, `Config.Arena`, `Config.Camera.Match` (20/11/30), `Lighting` in `init.server.luau` | Brighter checker pitch, goals/nets, boards, stands + crowd, trees; closer third-person camera. Perimeter fence/blossom detail thinner than Ref 3. Do not change `Config.Arena` gameplay dimensions without updating tests. |
-| Cats / ball / effects | `tools/art/gen_sprites.py` → `src/shared/SpriteData.luau`; `SpriteFactory.luau`, `SpriteEntity.luau`, `WorldRenderer.luau`, `Effects.luau` | Pixel grid data; billboard sizes via `Theme.CatFootprintStuds`; `Effects` = confetti, float labels, flash, `starBurst()`, sounds, countdown ticks. Carrier swirl trails not implemented. |
-| In-match HUD | `src/client/Hud.luau` (`__init`, `relayout`, `refreshVisibility`, `setSnapshot`) | `topBar` split blue/red pill (`barW = clamp(vw*0.46, 430s, 640s)`, `barH = 64s`): blue/red face icons, `blueName`/`redName`, `blueScore`/`redScore` ± `scoreGap` around `scoreDash`, possession pips on top edge, `timerPill` hanging below (`capW = clamp(132s, 112s, 160s)`, `capH = 30s`, `modeLabel` left + right-aligned `timerLabel`). Teal circular `passButton` (paw icon, left) and larger `kickButton` (rugby ball, right), SPACE/E captions (blanked in touch mode), `hintBar`, joystick. |
-| Goal overlay & shield | `Hud.luau` `goalGroup`/`updateGoalReset`; `WorldRenderer.luau` shield; `Effects.luau` `onSnapshot` | Gold "GOAL!" wordmark (pixel burst sprite removed), top-right navy toast "Goal! / <Team> Scored!" (PlayerList core GUI disabled so clear), cyan "3s" chip + "No one can reach the ball!" caption, cyan ring/shield around centre ball. Driven only by snapshot `goalReset`. |
-| Result overlay | `Hud.luau` `showResult`/`relayout`; `MatchService:stepMatch` result timing; `init.client.luau` `onReplay` | Navy gold-rimmed panel: "RED/BLUE TEAM WINS!", faces + score, mode/reason line, "Replay or return to lobby - auto in Ns", green REPLAY + blue BACK TO LOBBY buttons with `UIPadding` (top 8, bottom 10, left/right 20). |
+| Main menu | `src/client/MenuGui.luau` (`_build`/`relayout`, `makeButton`, `makeCat`, settings/profile panels, `showPanel`) + `CameraController` menu framing (stadium backdrop) + `LobbyBuilder` world | Pixel-letter `TextLabel` logo "BALL" (blue) + "HUNT" (yellow→orange gradient) with strokes, ball + paw icon labels, tagline, `catsBox` big cats, `buttonsBox` orange Play + orange-accent Settings/Profile; panels hide `wash`/`root` on open and restore only if visible on close; Profile compact (faces y0 100 px, name y100, stats y150, note y198). Version watermark removed. |
+| Lobby plaza | `src/server/LobbyBuilder.luau` `buildLobby`, `Config.Lobby`, `Config.Camera.Lobby`, HUD zone hint in `Hud.luau` | Pastel tiled plaza (richer palette), cherry-blossom trees, paw banners, BALL HUNT billboard, glowing arched PLAY portal, waiting pill `Waiting for players... n/10` + caption `Walk into the glowing PLAY portal!`. Name tags only in this phase. |
+| Hall / mode select | `src/server/LobbyBuilder.luau` `buildHall` + `src/client/ModeSelectGui.luau` | Overlay: navy trophy header "Select Match Mode", five brighter bordered cards (Duel, Double Up, Triple Threat, Quad Squad, Full House) with cat faces/counts/status, JOIN QUEUE / LEAVE QUEUE / IN ANOTHER QUEUE, red Back; no 3D signage overlap. 3D backdrop is minimal navy stripes (refinement optional). |
+| Stadium | `src/server/StadiumBuilder.luau`, `Config.Arena`, `Config.Camera.Match` (Distance 15.5 / Height 11 / Pitch 30°), `Lighting` + clouds in `init.server.luau` | Saturated checker pitch, white lines, goals/nets, boards, six-tier stands + crowd, trees, blue paw banners on white poles, tall floodlights, bright sky/clouds; closer third-person camera. Perimeter fence/blossom detail thinner than Ref 3. Do not change `Config.Arena` gameplay dimensions without updating tests. |
+| Cats / ball / effects | `tools/art/gen_sprites.py` → `src/shared/SpriteData.luau`; `SpriteFactory.luau`, `SpriteEntity.luau`, `WorldRenderer.luau`, `Effects.luau` | Pixel grid data; billboard sizes via `SpriteEntity` studs-per-pixel (`0.095` cat, `0.10` ball); `Effects` = confetti, float labels, flash, `starBurst()`, sounds, countdown ticks. Carrier swirl trails not implemented. |
+| In-match HUD | `src/client/Hud.luau` (`__init`, `relayout`, `refreshVisibility`, `setSnapshot`) | `topBar` split blue/red pill with blue→navy→red gradient; navy `scoreBox` pill (radius 18); blue/red face icons, `blueName`/`redName` (TextScaled 25s), `blueScore`/`redScore` (40s) ± `scoreGap` around `scoreDash`, possession pips on top edge; centred `timerPill` capsule (`capW=128s`, `capH=36s`, at (0.5,0,1,-3s) below bar; `modeLabel.Visible=false`, timer 27s `mm:ss`). Darker teal `passButton` (paw icon, left) and larger `kickButton` (rugby ball, right) with stroke 3.5 + inner rim, SPACE/E captions (blanked in touch mode), `hintBar`, joystick. |
+| Goal overlay & shield | `Hud.luau` `goalGroup`/`updateGoalReset`; `WorldRenderer.luau` shield (`buildGoalShield`/`updateGoalShield`); `Effects.luau` `onSnapshot` | Yellow/orange "GOAL!" `goalBanner` (TextScaled, `banW=min(vw-40,620s)`, `banH=110s`, `banY=barTop+barH+capH+6s`) with 4 blue `streak` labels behind, flanking navy paw chips 54×54, top-right navy toast "Goal! / <Team> Scored!", cyan reset chip `150s×54s` with clock 34s + label + caption `min(vw-40,430s)×30s` shown only during `KickoffReset`, banner/toast/paws/streaks shown for both phases. Shield around centre ball: outer ring 36 Neon segments (0,132,214), inner 24 Neon segments (74,204,255), 4 paw pads (0,150,222), centre pad (112,228,255), ForceField wall (50,190,255), Smooth `DomeGlass` skin (92,214,255); captured frames render the ring as bright white dashed segments (K-20). Driven only by snapshot `goalReset`. |
+| Result overlay | `Hud.luau` `showResult`/`relayout`; `MatchService:stepMatch` result timing (`ResultSeconds = 6`); `init.client.luau` `onReplay` | Navy gold-rimmed panel: "RED/BLUE TEAM WINS!", faces + score, mode/reason line, "Replay or return to lobby - auto in Ns", green REPLAY + blue BACK TO LOBBY buttons with `UIPadding` (top 8, bottom 10, left/right 20). Replay click verified Session 4. |
 | Loading screen | `init.client.luau` | `BallHuntLoading` ScreenGui (DisplayOrder 60, IgnoreGuiInset) with animated "Loading…" until first `State`; disabled on every State; boot-error path still shows message. |
 | Mobile controls | `Hud.luau` joystick/action buttons + `relayout`; `InputController.luau` touch paths; `init.client.luau` `setTouchModeFromInput` | Dynamic-anchor joystick lower-left, PASS/KICK bottom-right with captions hidden, right-half drag camera, safe-area insets + portrait branches. Not yet runtime-verified on device emulation. |
-| Lighting/sky | `src/server/init.server.luau` | Bright daytime lighting tuned for the reference look. |
+| Lighting/sky | `src/server/init.server.luau` | Bright daytime lighting tuned for the reference look (`ClockTime 12.6`, `Brightness 2.0`, ambient/outdoor ambient mid blue-grey, soft shadows, env diffuse/specular, ExposureCompensation 0) + light clouds via `Terrain.Clouds`. |
 
 ## 4. RemoteEvents (ReplicatedStorage.BallHunt remotes)
 
@@ -71,13 +71,13 @@ Tests (`tests/`): `run.luau`, `helpers.luau`, `spec_config`, `spec_simulation`, 
 | `QueueJoin(mode)` | client → server | join 1v1–5v5 queue | only in hall; integer mode in `Matchmaking.Modes` |
 | `QueueLeave()`, `LeaveHall()`, `LeaveMatch()` | client → server | leave queue / back to plaza / leave match | phase checks; leaving in match detaches or bot-replaces the cat |
 | `Ready()` | client → server | request current State | sends State only |
-| `Replay()` | client → server | result screen Replay | only when `rec.inMatch` and `m.overAt`; removes player from finished match (bot replaces), `goHall`, re-joins same mode queue with join time aged by `BotFillDelaySeconds` so bots backfill immediately, sends State; `m.match = nil` if empty |
+| `Replay()` | client → server | result screen Replay | only when `rec.inMatch` and `m.overAt`; removes player from finished match (bot replaces), `goHall`, re-joins same mode queue with join time aged by `BotFillDelaySeconds` so bots backfill immediately, sends State; `m.match = nil` if empty. **Click verified 2026-12-27 Session 4.** |
 | `State(payload)` | server → client | phase, lobby/hall list, queues, team, mode | — |
 | `StateSync(payload)` | server → client | match snapshot + mode/team + result | 20 Hz |
 | `MatchEvent(event)` | server → client | sim events for FX | from `MatchSim:drainEvents` |
 | `Notice(text)` | server → client | toast text | — |
 
-No client message can award points, change scores, change phase, or move the ball. Matchmaking bot backfill after `Config.Matchmaking.BotFillDelaySeconds` (8 s); one match room at a time. `Replay` click not yet runtime-exercised.
+No client message can award points, change scores, change phase, or move the ball. Matchmaking bot backfill after `Config.Matchmaking.BotFillDelaySeconds` (8 s); one match room at a time.
 
 ## 5. Match state machine (server, `MatchSim`)
 
@@ -103,11 +103,12 @@ Playing / GoalCelebration ──(score limit or clock 0)──► MatchOver (6 s
 
 ## 6. Client presentation of the goal reset
 
-- `Hud:setSnapshot` → `updateGoalReset(snap, hasResult)`: shows `goalGroup` during `GoalCelebration` / `KickoffReset`; gold "GOAL!" wordmark (`goalBanner` positioned under timer capsule, `AnchorPoint (0.5,0)`, no sprite burst), top-right navy toast (`goalToast` with ball icon, "Goal!" title, `<Team> Scored!` subline), cyan capsule (`resetChip` "Ns") + caption `resetSub` "No one can reach the ball!" positioned below the wordmark. No local match timers — countdown from snapshot `goalReset.remaining`.
-- `WorldRenderer:updateGoalShield(active, radius)`: 3 anchored parts at stadium origin — Neon ring, inner glow, ForceField wall; `CanCollide/CanQuery/CanTouch = false`, `CastShadow = false`, pulsing; visual only.
+- `Hud:setSnapshot` → `updateGoalReset(snap, hasResult)`: shows `goalGroup` during `GoalCelebration` / `KickoffReset`; yellow/orange "GOAL!" wordmark + 4 blue streak labels + flanking navy paw chips shown for the whole goal group; top-right navy toast (`goalToast` with ball icon, "Goal!" title, `<Team> Scored!` subline) shown for the whole goal group; cyan capsule (`resetChip` "Ns" with clock icon) + caption `resetSub` "No one can reach the ball!" shown only while `reset.active` (KickoffReset). Timer formatted `mm:ss`. No local match timers — countdown from snapshot `goalReset.remaining`.
+- `WorldRenderer:updateGoalShield(active, radius)`: anchored parts at stadium origin — 36-seg Neon outer ring, 24-seg Neon inner ring, 4 Neon paw pads, Neon centre pad, ForceField wall, Smooth `DomeGlass` skin; `CanCollide/CanQuery/CanTouch = false`, `CastShadow = false`, pulsing; visual only. Inactive path hides all shield parts (incl. skin) by transparency 1.
 - `Effects:onSnapshot`: short built-in tick when displayed second changes during `KickoffReset`; `init.client` on `goal` plays celebrate animation, camera shake, confetti, `starBurst()`, sounds.
 - `Hud:setTouchVisible(touchMode)`: hides/shows SPACE/E captions in touch mode.
 - Core GUI: `init.client` `hideDefaultCoreGui()` disables `Enum.CoreGuiType.PlayerList` and `Backpack` at startup and on each State.
+- Name tags: `WorldRenderer` enables name tags only when `phase == "lobby"` and disables them via `applyMatchSnapshot`.
 
 ## 7. Configuration added for §15 (`Config.Match` / `Config.FormationReset`)
 
@@ -117,6 +118,8 @@ Playing / GoalCelebration ──(score limit or clock 0)──► MatchOver (6 s
 | `KickoffResetSeconds` | 3.0 | length of protected `KickoffReset` (spec: 3 s) |
 | `KickoffProtectRadius` | 7.0 studs | protected circle radius around centre ball |
 | `FormationReset` | `{8.5, 6}, {-5, -8}, {14, 8}, {-14, 10}, {9, -4}` | reset spots for a team attacking +X (mirrored for Red); all ≥ 9.4 studs from centre |
+| `ResultSeconds` | 6 | MatchOver auto-return / result overlay countdown (was 5) |
+| `Camera.Match.Distance` | 15.5 | closer third-person match camera (was 20) |
 
 `Config.validate()` checks positive reset timers, radius > 0, formation length ≥ MaxTeamSize, and every reset spot at least `KickoffProtectRadius + 1` from centre. `spec_config` covers these.
 
@@ -125,20 +128,21 @@ Playing / GoalCelebration ──(score limit or clock 0)──► MatchOver (6 s
 - Sprites: `AssetService:CreateEditableImage` + `WritePixelsBuffer` when allowed; otherwise pooled GUI `Frame`s from merged pixel runs (`SpriteRenderMode` attribute per label = `"EditableImage"`, `"Pixels"` or `"Card"`). Test hook: `Workspace:SetAttribute("ForceSpriteFallback", true)`.
 - Avatars are disabled (`CharacterAutoLoads = false`); all characters are anchored parts + billboards, server-driven.
 - Sound files: only built-in `rbxasset://sounds/*`; audibility not verified.
-- World build: 2729 instances at startup (up from 2107) — larger lobby/hall/stadium geometry; profile before further additions.
-- Menu camera: `Config.Camera.Menu = { Position = {0,21,1662}, LookAt = {0,5,1590}, FOV 60 }` (stadium backdrop). Match camera Distance 20, Height 11, Pitch 30°.
-- Lighting is set once in `init.server.luau`; built-in materials/sky only.
+- World build: **3241 instances** at startup (up from 2729, from 2107) — saturated stadium with six tiers, banner poles, floodlights, richer lobby; profile before further additions.
+- Menu camera: `Config.Camera.Menu = { Position = {0,21,1662}, LookAt = {0,5,1590}, FOV 60 }` (stadium backdrop). Match camera Distance 15.5, Height 11, Pitch 30°.
+- Lighting: `init.server.luau` — `ClockTime 12.6`, `Brightness 2.0`, `Ambient (96,104,122)`, `OutdoorAmbient (136,148,170)`, `ShadowSoftness 0.35`, `EnvDiffuse 0.55`, `EnvSpecular 0.35`, `ExposureCompensation 0`; `Terrain.Clouds` Enabled, Density 0.55, Cover 0.62, white (pcall). Built-in materials/sky only.
+- Shield (`WorldRenderer:updateGoalShield`): outer ring 36 Neon segments (0,132,214) 1.24× arc, thickness `r*0.105`, transparency 0; inner ring 24 Neon segments (74,204,255) 1.26×, transparency 0.22; paw pads Neon (0,150,222) 0.12; centre pad Neon (112,228,255); wall ForceField (50,190,255) base 0.68; `DomeGlass` skin Smooth (92,214,255) `d*1.03 × d*1.09 × d*1.03` base 0.6; pulse pad 0.45+0.12p, wall 0.64+0.10p, skin 0.56+0.08p. Captured visuals: white dashed outer ring, dome skin not visibly cyan (K-20).
 
 ## 9. Known technical debt / limitations (see `KNOWN_ISSUES.md`)
 
 - One match room at a time (queues wait with "Stadium busy").
 - No DataStore persistence (session stats/settings only).
-- `Replay` runtime click not yet exercised in Studio.
-- Settings/Profile panels on rebuilt menu not re-verified.
+- Back to Lobby click not yet runtime-exercised in Studio (auto-return and Replay click are verified).
+- Settings/Profile panel toggle clicks not exercised (open/close + layout verified).
 - Part-I modules (`ArenaBuilder`, `CatFactory`, `BallFactory`) remain in `src/server/` but are not booted; legacy `Theme.CatRows` unused.
-- `Hud.luau` is large (1407 lines) holding scoreboard, controls, goal overlay and result overlay in one module; refactor only if needed, preserving tests.
-- Performance profile (client memory/frame time/network) not yet recorded; 2729 world instances warrants profiling.
-- Visual refinements open: hall backdrop windows/neon, stadium perimeter fence/blossoms/crowd, HUNT orange/yellow tone, carrier swirl trails, timer capsule font size.
+- `Hud.luau` is large (~1400 lines) holding scoreboard, controls, goal overlay and result overlay in one module; refactor only if needed, preserving tests.
+- Performance profile (client memory/frame time/network) not yet recorded; 3241 world instances warrants profiling.
+- Visual refinements open: shield ring/dome colour (K-20), hall backdrop windows/neon, stadium perimeter fence/blossoms/crowd, layout backdrop foreground, carrier swirl trails, cat expression rows.
 
 ## 10. Technical decisions
 

@@ -28,18 +28,18 @@ local sign = BuildUtil.sign
 local LobbyBuilder = {}
 
 local C = {
-	-- Plaza floor: soft lavender tiles with darker seams (Ref 5 lobby).
-	tileA = Color3.fromRGB(186, 178, 224),
-	tileB = Color3.fromRGB(172, 164, 212),
-	grout = Color3.fromRGB(118, 110, 158),
+	-- Plaza floor: saturated lavender tiles with deeper seams (Ref 5 lobby).
+	tileA = Color3.fromRGB(188, 168, 238),
+	tileB = Color3.fromRGB(170, 148, 226),
+	grout = Color3.fromRGB(104, 88, 158),
 	-- Greens / garden.
-	grass = Color3.fromRGB(98, 196, 92),
-	grassDark = Color3.fromRGB(68, 164, 78),
-	leaf = Color3.fromRGB(74, 194, 82),
-	leafLight = Color3.fromRGB(128, 224, 112),
-	pinkBloom = Color3.fromRGB(255, 150, 208),
-	pinkBloomLight = Color3.fromRGB(255, 206, 232),
-	pinkBloomDeep = Color3.fromRGB(238, 112, 182),
+	grass = Color3.fromRGB(86, 196, 76),
+	grassDark = Color3.fromRGB(56, 158, 62),
+	leaf = Color3.fromRGB(62, 190, 74),
+	leafLight = Color3.fromRGB(124, 228, 108),
+	pinkBloom = Color3.fromRGB(255, 124, 204),
+	pinkBloomLight = Color3.fromRGB(255, 178, 228),
+	pinkBloomDeep = Color3.fromRGB(236, 84, 174),
 	trunk = Color3.fromRGB(128, 86, 62),
 	-- Blues / navy.
 	navyDeep = Color3.fromRGB(8, 16, 44),

@@ -132,12 +132,18 @@ function WorldRenderer:clearAll()
 end
 
 -- Glowing cyan protected zone around the centre ball during KickoffReset
--- (Reference preview, spec section 15). Visual only: the server freezes the
--- players and blocks the ball, so this never decides gameplay.
--- Built from lightweight non-colliding parts: a real gap-free neon ring
--- (segmented blocks), a soft centre pad and a ForceField dome (upper
--- hemisphere) so it reads as a circular energy shield instead of a flat quad.
-local SHIELD_SEGMENTS = 28
+-- (Reference §15 preview): a translucent energy dome, a bright outer neon
+-- ring, an inner ring, a soft centre glow and four paw-print floor marks.
+-- Visual only: the server freezes the players and blocks the ball, so this
+-- never decides gameplay.
+local SHIELD_SEGMENTS = 36
+local SHIELD_INNER_SEGMENTS = 24
+local SHIELD_PAWS = {
+	{ angle = 45 },
+	{ angle = 135 },
+	{ angle = 225 },
+	{ angle = 315 },
+}
 
 function WorldRenderer:_ensureShield()
 	if self.shield then
@@ -167,14 +173,30 @@ function WorldRenderer:_ensureShield()
 	end
 	local segs = {}
 	for i = 1, SHIELD_SEGMENTS do
-		segs[i] = make("RingSegment", Enum.PartType.Block, Color3.fromRGB(118, 238, 255), Enum.Material.Neon)
+		segs[i] = make("RingSegment", Enum.PartType.Block, Color3.fromRGB(0, 132, 214), Enum.Material.Neon)
+	end
+	local inner = {}
+	for i = 1, SHIELD_INNER_SEGMENTS do
+		inner[i] = make("InnerSegment", Enum.PartType.Block, Color3.fromRGB(74, 204, 255), Enum.Material.Neon)
+	end
+	local paws = {}
+	for i = 1, #SHIELD_PAWS do
+		local pieces = {}
+		local names = { "Pad", "ToeA", "ToeB", "ToeC", "ToeD" }
+		for j = 1, #names do
+			pieces[j] = make("Paw" .. names[j], Enum.PartType.Cylinder, Color3.fromRGB(0, 150, 222), Enum.Material.Neon)
+		end
+		paws[i] = pieces
 	end
 	local shield = {
 		folder = folder,
 		segs = segs,
+		inner = inner,
+		paws = paws,
 		ring = segs[1],
-		pad = make("CentrePad", Enum.PartType.Cylinder, Color3.fromRGB(150, 242, 255), Enum.Material.Neon),
-		wall = make("Dome", Enum.PartType.Ball, Color3.fromRGB(96, 222, 255), Enum.Material.ForceField),
+		pad = make("CentrePad", Enum.PartType.Cylinder, Color3.fromRGB(112, 228, 255), Enum.Material.Neon),
+		wall = make("Dome", Enum.PartType.Ball, Color3.fromRGB(50, 190, 255), Enum.Material.ForceField),
+		skin = make("DomeGlass", Enum.PartType.Ball, Color3.fromRGB(92, 214, 255), Enum.Material.Smooth),
 	}
 	self.shield = shield
 	return shield
@@ -191,17 +213,26 @@ function WorldRenderer:updateGoalShield(active: boolean, radius: number?)
 		for _, seg in ipairs(shield.segs) do
 			seg.Transparency = 1
 		end
+		for _, seg in ipairs(shield.inner) do
+			seg.Transparency = 1
+		end
+		for _, pieces in ipairs(shield.paws) do
+			for _, piece in ipairs(pieces) do
+				piece.Transparency = 1
+			end
+		end
 		shield.pad.Transparency = 1
 		shield.wall.Transparency = 1
+		shield.skin.Transparency = 1
 		return
 	end
 	local origin = Config.Arena.Origin
 	local r = math.max(2, radius or Config.Match.KickoffProtectRadius)
 	local d = r * 2
-	-- Ring of short blocks laid tangentially around the circle (gap-free).
-	local segLen = (2 * math.pi * r / SHIELD_SEGMENTS) * 1.14
-	local segThick = math.clamp(r * 0.085, 0.3, 0.8)
-	local segH = math.clamp(r * 0.055, 0.16, 0.42)
+	-- Outer ring of short blocks laid tangentially around the circle.
+	local segLen = (2 * math.pi * r / SHIELD_SEGMENTS) * 1.24
+	local segThick = math.clamp(r * 0.105, 0.34, 0.88)
+	local segH = math.clamp(r * 0.05, 0.16, 0.4)
 	for i, seg in ipairs(shield.segs) do
 		local theta = (i - 1) / SHIELD_SEGMENTS * 2 * math.pi
 		local cx = origin.x + math.cos(theta) * r
@@ -210,17 +241,56 @@ function WorldRenderer:updateGoalShield(active: boolean, radius: number?)
 		local tangent = Vector3.new(-math.sin(theta), 0, math.cos(theta))
 		seg.Size = Vector3.new(segThick, segH, segLen)
 		seg.CFrame = CFrame.lookAt(pos, pos + tangent)
-		seg.Transparency = 0.04
+		seg.Transparency = 0
+	end
+	-- Inner energy ring (~0.62 r) for depth.
+	local r2 = r * 0.62
+	local innerLen = (2 * math.pi * r2 / SHIELD_INNER_SEGMENTS) * 1.26
+	for i, seg in ipairs(shield.inner) do
+		local theta = (i - 1) / SHIELD_INNER_SEGMENTS * 2 * math.pi
+		local cx = origin.x + math.cos(theta) * r2
+		local cz = origin.z + math.sin(theta) * r2
+		local pos = Vector3.new(cx, origin.y + 0.16, cz)
+		local tangent = Vector3.new(-math.sin(theta), 0, math.cos(theta))
+		seg.Size = Vector3.new(math.clamp(r * 0.05, 0.2, 0.5), segH * 0.7, innerLen)
+		seg.CFrame = CFrame.lookAt(pos, pos + tangent)
+		seg.Transparency = 0.22
+	end
+	-- Four cyan paw prints flat on the floor inside the dome.
+	local ps = r * 0.085
+	local pawR = r * 0.5
+	for i, def in ipairs(SHIELD_PAWS) do
+		local ang = math.rad(def.angle)
+		local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
+		local perp = Vector3.new(-dir.Z, 0, dir.X)
+		local c = Vector3.new(origin.x, origin.y + 0.1, origin.z) + dir * pawR
+		local pieces = shield.paws[i]
+		local function place(piece: Part, pos: Vector3, rad: number)
+			piece.Size = Vector3.new(0.07, rad * 2, rad * 2)
+			piece.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90))
+			piece.Transparency = 0.28
+		end
+		place(pieces[1], c, ps)
+		pieces[1].Transparency = 0.12
+		place(pieces[2], c + dir * (ps * 1.35) + perp * (ps * 0.72), ps * 0.5)
+		place(pieces[3], c + dir * (ps * 1.35) - perp * (ps * 0.72), ps * 0.5)
+		place(pieces[4], c + dir * (ps * 0.55) + perp * (ps * 1.35), ps * 0.5)
+		place(pieces[5], c + dir * (ps * 0.55) - perp * (ps * 1.35), ps * 0.5)
 	end
 	-- Soft glowing centre pad under the ball (flat cylinder).
-	shield.pad.Size = Vector3.new(0.1, d * 0.44, d * 0.44)
+	shield.pad.Size = Vector3.new(0.1, d * 0.5, d * 0.5)
 	shield.pad.CFrame = CFrame.new(origin.x, origin.y + 0.07, origin.z) * CFrame.Angles(0, 0, math.rad(90))
 	shield.pad.Transparency = 0.55
 	-- Translucent ForceField dome: a sphere centred on the ground shows only
 	-- its upper hemisphere above the pitch.
-	shield.wall.Size = Vector3.new(d, d * 0.96, d)
+	shield.wall.Size = Vector3.new(d * 1.04, d * 1.1, d * 1.04)
 	shield.wall.CFrame = CFrame.new(origin.x, origin.y + 0.02, origin.z)
-	shield.wall.Transparency = 0.86
+	shield.wall.Transparency = 0.68
+	-- Smooth translucent cyan glass shell over the ForceField gives the dome
+	-- a solid readable surface against the bright pitch.
+	shield.skin.Size = Vector3.new(d * 1.03, d * 1.09, d * 1.03)
+	shield.skin.CFrame = shield.wall.CFrame
+	shield.skin.Transparency = 0.6
 end
 
 function WorldRenderer:setZone(zone: string)
@@ -351,7 +421,9 @@ function WorldRenderer:applyLobbyState(phase: string, payload: any, selfId: stri
 		rec.baseZ = baseZ
 		rec.inMatch = false
 	end
-	self:setNameTagsEnabled(phase ~= "hall")
+	-- Only the plaza shows floating tags; the hall overlay and the match HUD
+	-- stay clean like the references.
+	self:setNameTagsEnabled(phase == "lobby")
 end
 
 -- ---------------------------------------------------------------- match -----
@@ -396,6 +468,7 @@ function WorldRenderer:applyMatchSnapshot(payload: any, selfId: string)
 	end
 
 	self:_pruneUnseen(seen)
+	self:setNameTagsEnabled(false)
 
 	-- Ball ------------------------------------------------------------------
 	if not self.ballEntity then
@@ -497,8 +570,9 @@ function WorldRenderer:render(camCFrame: CFrame, dt: number)
 
 	if self.zone == "match" and self.shieldActive and self.shield then
 		local pulse = 0.5 + 0.5 * math.sin(os.clock() * 5.5)
-		self.shield.pad.Transparency = 0.5 + 0.14 * pulse
-		self.shield.wall.Transparency = 0.82 + 0.08 * pulse
+		self.shield.pad.Transparency = 0.45 + 0.12 * pulse
+		self.shield.wall.Transparency = 0.64 + 0.10 * pulse
+		self.shield.skin.Transparency = 0.56 + 0.08 * pulse
 	end
 
 	if self.zone == "match" and self.ballEntity then

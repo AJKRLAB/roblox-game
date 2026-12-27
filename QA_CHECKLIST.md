@@ -1,10 +1,10 @@
 # BALL HUNT — QA Checklist
 
 > Result words: **PASS / FAIL / PARTIAL / NOT RUN / BLOCKED**. Only checks actually run are marked PASS. Add a row for every check performed; cite the evidence file.
-> Date of this sheet: **2026-12-27 (Session 3)**. Sheet owner: development session.
-> Verified build: `build/BALL_HUNT.rbxlx` rebuilt from working tree by `scripts/build.ps1` = **502,890 bytes**, SHA-256 `6225923648A080E58B5C9FC1BCF19D6636E7BE7E8ABA66ED4569A24F1B74298E` (branch `3d-redesign`). Earlier 463,265 / 463,188 / 543,270 builds are superseded (kept in `backups/`).
+> Date of this sheet: **2026-12-27 (Session 4)**. Sheet owner: development session.
+> Verified build: `build/BALL_HUNT.rbxlx` rebuilt from working tree by `scripts/build.ps1` = **511,597 bytes**, SHA-256 `77388DAF2478DAC686BC4BE44AEBBDAF0A3250D2AE17E1BE9DCC31767012552B` (branch `3d-redesign`). Earlier 502,890 / 463,265 / 463,188 / 543,270 builds are superseded (kept in `backups/` or Session 3 logs).
 
-## 1. Automated checks — run 2026-12-27
+## 1. Automated checks — run 2026-12-27 (Session 4 final tree)
 
 | # | Check | Command | Result | Evidence |
 |---|---|---|---|---|
@@ -17,60 +17,63 @@
 | A7 | Roster replace + late join during reset; no frozen/duplicated ball | `spec_goal_reset` (case 4) | PASS | test output |
 | A8 | Match-ending goal skips reset | `spec_goal_reset` (case 5) | PASS | test output |
 | A9 | Existing rules, kick, bots, matchmaking, sprites, animator, world | all specs | PASS | **115 passed, 0 failed** |
-| A10 | Rojo place build from working tree | `scripts/build.ps1` | PASS | 502,890 bytes, SHA-256 `6225923648A080E58B5C9FC1BCF19D6636E7BE7E8ABA66ED4569A24F1B74298E` |
+| A10 | Rojo place build from working tree | `scripts/build.ps1` | PASS | 511,597 bytes, SHA-256 `77388DAF2478DAC686BC4BE44AEBBDAF0A3250D2AE17E1BE9DCC31767012552B` |
 | A11 | Backups kept | files in `backups/` | PASS | 3 `.rbxlx` (531,318 / 463,265 / 543,270 B) |
 
-## 2. Visual fidelity vs the six references + §15 preview (Studio Play Solo, 2026-12-27 build)
+## 2. Visual fidelity vs the six references + §15 preview (Studio Play Solo, 2026-12-27 Session 4 build)
 
 Previews archived in `docs/previews/` (see `docs/previews/README.md`).
 
 | # | Screen / asset | Reference | Result | Evidence / remaining gap |
 |---|---|---|---|---|
-| V1 | Main menu | Ref 5 top-left, Ref 6 | PASS (close) | `p1_main_menu.png`: pixel logo + paws, tagline, big cats, green Play, navy Settings/Profile, bright stadium backdrop; watermark and PlayerList gone. HUNT is cream rather than orange/yellow; backdrop trees smaller than Ref 6 |
-| V2 | Waiting lobby | Ref 5 top-right | PASS (close) | `p2_lobby.png`: pastel plaza, blossoms, paw banners, billboard, glowing PLAY portal, waiting pill 1/10 + caption, local cat |
-| V3 | Mode select / hall | Ref 5 bottom-left | PASS overlay / PARTIAL backdrop | `p3_hall.png`, `p3_hall_queued.png`: navy trophy header, 5 bordered cards, counts, JOIN/LEAVE, red Back, no overlapping signage; 3D hall background is minimal navy stripes (no windows/neon architecture) |
-| V4 | Arena / stadium | Ref 3, Ref 5 bottom-right, §15 | PARTIAL (improved) | `p4_match_hud.png`, `p6_goal_overlay.png`: bright checker pitch, goals/nets, stands, trees, sky, closer camera; perimeter fence/blossoms/crowd detail thinner than Ref 3 |
-| V5 | Cats & ball sprites | Ref 1, Ref 4 | PARTIAL (improved) | cat faces/paw/ball/rugby icons visible in menu/cards/HUD; full animation-row evidence and red palette polish pending |
+| V1 | Main menu | Ref 5 top-left, Ref 6 | PASS (close) | `p1_main_menu.png`: blue "BALL" + yellow→orange "HUNT" pixel logo + paws, tagline, big cats, orange Play, orange-accent Settings/Profile, bright stadium backdrop; watermark and PlayerList gone; backdrop foreground still sparser than Ref 6 |
+| V1b | Settings / Profile panels | Ref 5/6 UI style | PASS layout | `p1b_settings.png` (Sound = On, Camera speed = Medium rows, Back), `p1c_profile.png` (faces, 3mk_Infinity, stats, note, Back no overlap); panels hide menu wash cleanly; toggle clicks not tested |
+| V2 | Waiting lobby | Ref 5 top-right | PASS (close) | `p2_lobby.png`: richer pastel plaza, blossoms, paw banners, billboard, glowing PLAY portal, waiting pill 1/10 + caption, local cat |
+| V3 | Mode select / hall | Ref 5 bottom-left | PASS overlay / PARTIAL backdrop | `p3_hall.png`: navy trophy header, 5 brighter bordered cards, counts, JOIN/LEAVE, red Back, no overlapping signage; 3D hall background is minimal navy stripes (no windows/neon architecture); queued state preview `p3_hall_queued.png` from Session 3 build (not recaptured) |
+| V4 | Arena / stadium | Ref 3, Ref 5 bottom-right, §15 | PARTIAL (improved) | `p4_match_hud.png`: saturated checker pitch, goals/nets, six-tier blue stands with crowd, trees, blue paw banners on white poles, tall floodlights, clouds/sky, closer camera; perimeter fence/blossoms/crowd detail thinner than Ref 3 |
+| V5 | Cats & ball sprites | Ref 1, Ref 4 | PARTIAL (improved) | larger billboards (~4.6×5.5 stud cat, ~4.0×3.4 ball); cat faces/paw/ball/rugby icons visible in menu/cards/HUD; full animation-row evidence and red palette polish pending |
 | V6 | Effects | Ref 1, Ref 4, §15 | PARTIAL | confetti, floating labels, star burst (`Effects:starBurst`), countdown ticks, sounds in code; carrier swirl trails not seen; audio audibility unverified |
-| V7 | In-match scoreboard / timer | Ref 5, §15 | PASS | `p4_match_hud.png`: split blue/red pill, cat faces, Blue/Red names, centred 0 - 0, possession pips on top edge, separate navy timer capsule "1v1 2:00" under the pill. Timer text small but legible at 1366×768 |
-| V8 | PASS / KICK buttons & joystick | Ref 5, §15 | PASS desktop / UNVERIFIED touch | teal circular paw Pass (left) + larger rugby-ball Kick (right), SPACE/E captions; joystick code not runtime-exercised |
-| V9 | Goal celebration & kickoff reset visuals | Page 16 §15 preview | PASS (close) | `p6_goal_overlay.png`: gold GOAL! (blocky burst removed), top-right navy "Goal! / Red Scored!" toast fully visible, cyan "3s" capsule + "No one can reach the ball!" clear of cat, cyan ring/shield around centre ball, confetti, score updates 0–1 / 0–2 |
-| V10 | Result screen | Ref 4/5 style, §4 step 6 | PASS (Replay click unverified) | `p7_result.png`: "RED TEAM WINS!", faces, 0 : 3, mode/reason, padded green REPLAY + blue BACK TO LOBBY, auto-countdown; auto-return to lobby observed |
-| V11 | BALL HUNT logo | Ref 6 | PASS (close) | blue "BALL" + cream "HUNT" pixel wordmark with ball and blue/red paws; orange/yellow HUNT tone optional refinement |
-| V12 | Brand/style coherence | all refs | PASS (close) | bright blue-sky/stadium menu, pastel lobby, navy hall overlay, bright green stadium, teal/navy HUD |
+| V7 | In-match scoreboard / timer | Ref 5, §15 | PASS | `p4_match_hud.png`: split blue/red pill, cat faces, Blue/Red names (TextScaled), centred 0 - 0 in navy score pill, possession pips, centred navy timer capsule `mm:ss` (128×36, mode hidden, 27 px). Observed `01:57` |
+| V8 | PASS / KICK buttons & joystick | Ref 5, §15 | PASS desktop / UNVERIFIED touch | darker teal circular paw Pass (left) + larger rugby-ball Kick (right) with inner rim, SPACE/E captions; joystick code not runtime-exercised |
+| V9 | Goal celebration & kickoff reset visuals | Page 16 §15 preview | PASS (close) — shield colour gap | `p6_goal_overlay.png`: yellow/orange GOAL! + blue streak fan, flanking navy paw chips, top-right navy "Goal! / Red Scored!" toast, cyan "3s" clock capsule + "No one can reach the ball!" caption, cyan ring/shield around centre ball (renders bright white dashed outer segments; dome skin not visibly cyan), confetti, score updates 0–1; toast/chip/caption clear of cat |
+| V10 | Result screen | Ref 4/5 style, §4 step 6 | PASS (Replay click verified; Back click unverified) | result overlay observed on Session 4 build: "RED TEAM WINS!", faces, 0 : 3, "1v1 - First to 3 goals", auto-countdown (6 s), green REPLAY + blue BACK TO LOBBY; `p7_result.png` remains a Session 3 capture |
+| V11 | BALL HUNT logo | Ref 6 | PASS (close) | blue "BALL" + yellow→orange "HUNT" pixel wordmark with ball and blue/red paws; backdrop foreground optional refinement |
+| V12 | Brand/style coherence | all refs | PASS (close) | bright blue-sky/stadium menu, pastel lobby, navy hall overlay, vivid green stadium, teal/navy HUD |
 
 ## 3. Functional gap checks
 
 | # | Check | Result | Evidence |
 |---|---|---|---|
-| F1 | Result screen offers Replay / Play Again | PASS UI / PARTIAL runtime | Replay button + `Replay` remote + server handler implemented (`MatchService.luau` ~665, validates `inMatch` and `m.overAt`); button seen in `p7_result.png`; click not yet exercised in Studio (automation interrupted) |
+| F1 | Result screen offers Replay / Play Again | **PASS** (Replay click verified Session 4) | `Replay` button + remote + server handler (`MatchService.luau`); repeated Studio clicks produced successive `match started mode=1v1 players=1` lines (14:14:02 / 14:14:33 / 14:15:01 UTC) after `match ended mode=1v1` |
 | F2 | Visible loading feedback while remotes/state load | PASS (code + seen earlier) | `BallHuntLoading` navy screen with animated "Loading…" until first State |
-| F3 | All five modes selectable and playable end-to-end in Studio | PARTIAL | cards visible in `p3_hall.png`; 1v1 bot matches run (4 in latest log); 2v2–5v5 unit-tested only |
+| F3 | All five modes selectable and playable end-to-end in Studio | PARTIAL | cards visible; 1v1 bot matches run; 2v2–5v5 unit-tested only |
 | F4 | Mode selection on mobile portrait | NOT RUN | — |
 | F5 | Player leaving / rejoining / respawn during match and reset (runtime) | NOT RUN (unit A7 PASS only) | — |
 | F6 | No duplicate scoring / early ball interaction in live multi-client | NOT RUN (unit A3/A6 PASS only) | — |
-| F7 | Settings / Profile panels functional on rebuilt menu | NOT RUN (code present, not re-opened this session) | — |
+| F7 | Settings / Profile panels functional on rebuilt menu | PARTIAL — panels open/close + layout PASS (`p1b`, `p1c`); toggle clicks NOT RUN | — |
 | F8 | Audio audible on PC/mobile | NOT VERIFIED | code creates built-in sounds; not listened to |
+| F9 | Back to Lobby button click returns to lobby | NOT RUN (auto-return observed) | — |
 
-## 4. Studio Play Solo — PC (2026-12-27, build 502,890 B)
+## 4. Studio Play Solo — PC (2026-12-27 Session 4, build 511,597 B)
 
-Log: `0.751.0.7511605_20261227T005244Z_Studio_7E0C8_last.log` — `[BallHunt] server ready (v0.2.0) - 2729 world instances`, `client ready`, 4× `match started mode=1v1 players=1` / `match ended mode=1v1`, no game script errors (only Roblox built-in HttpTrace/DAP noise).
+Log: `0.751.0.7511605_20261227T141902Z_Studio_288B2_last.log` (and follow-up Studio launches same session) — `[BallHunt] server ready (v0.2.0) - 3241 world instances`, `client ready`, `match started mode=1v1 players=1` / `match ended mode=1v1`, no game script errors (only Roblox built-in HttpTrace/DAP noise).
 
 | # | Check | Result | Evidence |
 |---|---|---|---|
 | S1 | Place opens, server and client ready, no game script errors | PASS | log above |
 | S2 | Main menu → Play → lobby → PLAY portal → hall | PASS | `p1_main_menu.png`, `p2_lobby.png`, `p3_hall.png` |
-| S3 | Hall cards + queued state (1v1 highlights, bots fill 8s, LEAVE QUEUE, others IN ANOTHER QUEUE) | PASS | `p3_hall_queued.png` |
-| S4 | Match starts from queue, stadium + third-person camera + split scoreboard + separate timer + Pass/Kick icons | PASS | `p4_match_hud.png`, q006–q016 frames |
-| S5 | Goal celebration overlay (GOAL!, toast, 3s chip, caption, shield, confetti, score update) | PASS | `p6_goal_overlay.png` (q020), q044 (0–2) |
-| S6 | Result overlay renders correctly incl. button padding (Replay / Back to Lobby) | PASS | `p7_result.png` (q070) |
-| S7 | Result auto-return to lobby | PASS | lobby re-observed (`r5.png`) |
-| S8 | Replay button click starts a fresh rematch | NOT RUN — automation interrupted | handler + button only |
+| S3 | Hall cards + queued state (1v1 highlights, bots fill 8s, LEAVE QUEUE) | PASS (Session 4 queue join observed; queued screenshot from Session 3) | `p3_hall_queued.png` |
+| S4 | Match starts from queue, stadium + third-person camera + split scoreboard + timer capsule + Pass/Kick buttons | PASS | `p4_match_hud.png` |
+| S5 | Goal celebration overlay (GOAL!, streaks, paw chips, toast, 3s clock chip, caption, shield, confetti, score update) | PASS (shield colour gap) | `p6_goal_overlay.png` |
+| S6 | Result overlay renders correctly incl. button padding (Replay / Back to Lobby) | PASS | result overlay observed; `p7_result.png` Session 3 capture |
+| S7 | Result auto-return to lobby | PASS (Session 3; 6 s countdown now set) | earlier lobby capture |
+| S8 | Replay button click starts a fresh rematch | **PASS (2026-12-27 Session 4)** | server log `match started mode=1v1 players=1` ×3 after Replay clicks (14:14:02, 14:14:33, 14:15:01 UTC) |
 | S9 | Back to Lobby button click returns to lobby | NOT RUN | auto-return only |
-| S10 | Settings / Profile panels on rebuilt menu | NOT RUN | — |
-| S11 | Right-drag camera orbit, Space pass, E kick, WASD exercised individually | PARTIAL — W movement + camera follow seen; drag/Space/E not asserted | — |
+| S10 | Settings / Profile panels on rebuilt menu | PASS open/close + layout (`p1b_settings.png`, `p1c_profile.png`); toggle clicks NOT RUN | — |
+| S11 | Right-drag camera orbit, Space pass, E kick, WASD exercised individually | PARTIAL — W movement + camera framing seen; drag/Space/E not asserted | — |
 | S12 | Forced pixel fallback (published-place condition) | PASS earlier (2026-12-25, older build) | `docs/media/fallback_pixels_studio.png`; re-check after republish |
-| S13 | Timer capsule legibility at 1366×768 | OBSERVED OK (small) | `p4_match_hud.png` |
+| S13 | Timer capsule legibility at 1366×768 | PASS (Session 4) | `p4_match_hud.png`: 128×36 capsule, 27 px digits `01:57`, centred |
+| S14 | Name tags only shown in lobby, hidden in match | PASS (code + captures) | `p4_match_hud.png`, `p6_goal_overlay.png` show no floating player tags |
 
 ## 5. Multi-client (Studio Test → Local Server) — NOT RUN
 
@@ -99,7 +102,7 @@ Log: `0.751.0.7511605_20261227T005244Z_Studio_7E0C8_last.log` — `[BallHunt] se
 | # | Check | Result |
 |---|---|---|
 | P1 | Full-match profiling in Studio (frame time, memory, network) PC + emulated phone | NOT RUN |
-| P2 | Parts/effects budget reviewed in code | PASS (code review: shield = 3 non-colliding parts; confetti pooled; 20 Hz sync; 2729 world instances now built at startup) |
+| P2 | Parts/effects budget reviewed in code | PASS (code review: shield = non-colliding parts; confetti pooled; 20 Hz sync; 3241 world instances now built at startup) |
 | P3 | No per-frame server world searches | PASS (code review) |
 | P4 | Profile after visual rebuild (Phase 8) | NOT RUN |
 
@@ -114,4 +117,4 @@ Log: `0.751.0.7511605_20261227T005244Z_Studio_7E0C8_last.log` — `[BallHunt] se
 
 ## 9. Release decision
 
-**Not ready for public release.** Core flow, visuals and tests pass single-client Play Solo (2026-12-27), but Replay/Back clicks, Settings/Profile, multi-client (M1–M7), mobile (D2–D5), profiling (P1) and published checks (U1–U3) are NOT RUN / BLOCKED; visual refinements remain. Do not mark complete until these pass or the owner explicitly accepts them. Keep `backups/`.
+**Not ready for public release.** Core flow, visuals (second fidelity pass), tests and Replay click pass single-client Play Solo (2026-12-27 Session 4), but Back to Lobby click, Settings toggles, multi-client (M1–M7), mobile (D2–D5), profiling (P1) and published checks (U1–U3) are NOT RUN / BLOCKED; visual refinements remain (shield ring colour, hall backdrop, stadium perimeter, backdrop foreground). Do not mark complete until these pass or the owner explicitly accepts them. Keep `backups/`.

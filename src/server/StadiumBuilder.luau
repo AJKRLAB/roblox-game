@@ -29,33 +29,34 @@ local sign = BuildUtil.sign
 local StadiumBuilder = {}
 
 local C = {
-	-- Bright saturated reference pitch (Ref 3 / Ref 5 bottom-right).
-	grassA = Color3.fromRGB(126, 214, 82),
-	grassB = Color3.fromRGB(94, 190, 68),
-	apron = Color3.fromRGB(78, 172, 72),
+	-- Vivid reference pitch (Ref 3 / Ref 5 / §15 preview): saturated green
+	-- checkerboard, not the washed-out lime that high lighting produced.
+	grassA = Color3.fromRGB(74, 196, 54),
+	grassB = Color3.fromRGB(46, 158, 46),
+	apron = Color3.fromRGB(38, 132, 46),
 	line = Color3.fromRGB(252, 255, 246),
 	navy = Color3.fromRGB(20, 44, 96),
-	navyMid = Color3.fromRGB(34, 74, 150),
+	navyMid = Color3.fromRGB(30, 66, 142),
 	boardDark = Color3.fromRGB(22, 58, 140),
-	blue = Color3.fromRGB(52, 122, 250),
-	blueLight = Color3.fromRGB(116, 190, 255),
-	red = Color3.fromRGB(244, 78, 74),
-	redLight = Color3.fromRGB(255, 150, 138),
+	blue = Color3.fromRGB(40, 108, 250),
+	blueLight = Color3.fromRGB(110, 190, 255),
+	red = Color3.fromRGB(244, 70, 66),
+	redLight = Color3.fromRGB(255, 146, 134),
 	gold = Color3.fromRGB(255, 201, 64),
 	white = Color3.fromRGB(255, 252, 243),
 	netWhite = Color3.fromRGB(248, 250, 255),
 	netDark = Color3.fromRGB(28, 44, 92),
-	-- Light periwinkle stands like the reference stadium, not a dark bowl.
-	standA = Color3.fromRGB(78, 108, 186),
-	standB = Color3.fromRGB(62, 90, 164),
-	standC = Color3.fromRGB(104, 138, 212),
+	-- Saturated blue-violet tiered stands (Ref 5 / §15: blue/purple bowl).
+	standA = Color3.fromRGB(78, 104, 214),
+	standB = Color3.fromRGB(58, 80, 186),
+	standC = Color3.fromRGB(112, 142, 240),
 	steel = Color3.fromRGB(110, 128, 168),
-	steelDark = Color3.fromRGB(64, 82, 122),
-	trunk = Color3.fromRGB(118, 78, 54),
-	leaf = Color3.fromRGB(74, 190, 72),
-	leafLight = Color3.fromRGB(116, 218, 104),
-	pinkBloom = Color3.fromRGB(255, 156, 208),
-	pinkBloomLight = Color3.fromRGB(255, 202, 230),
+	steelDark = Color3.fromRGB(52, 68, 110),
+	trunk = Color3.fromRGB(112, 70, 48),
+	leaf = Color3.fromRGB(66, 190, 74),
+	leafLight = Color3.fromRGB(124, 226, 108),
+	pinkBloom = Color3.fromRGB(255, 124, 204),
+	pinkBloomLight = Color3.fromRGB(255, 176, 226),
 	wood = Color3.fromRGB(250, 244, 232),
 	cyan = Color3.fromRGB(82, 228, 255),
 	pink = Color3.fromRGB(255, 130, 212),
@@ -321,35 +322,35 @@ local function buildPitch(f: Folder, cfg: any, origin: Vector3)
 	stands.Name = "Stands"
 	stands.Parent = f
 	local tierStart = bz + 2.2
-	local tierDepth = 3.2
-	local tierCount = 5
-	local standHalfX = 72
+	local tierDepth = 3.0
+	local tierCount = 6
+	local standHalfX = 76
 	for _, sz in ipairs({ -1, 1 }) do
 		for tier = 0, tierCount - 1 do
-			local h = 1.4 + tier * 1.5
+			local h = 1.6 + tier * 1.55
 			local zPos = sz * (tierStart + tier * tierDepth + tierDepth * 0.5)
 			local col = if tier % 2 == 0 then C.standA else C.standB
 			block(stands, "Tier", Vector3.new(standHalfX * 2, h, tierDepth + 0.12), origin + Vector3.new(0, h * 0.5, zPos), col, nil, 0, true)
 			-- Front lip highlight.
 			block(stands, "TierLip", Vector3.new(standHalfX * 2, 0.22, 0.2), origin + Vector3.new(0, h + 0.02, zPos - sz * (tierDepth * 0.5 + 0.05)), if sz < 0 then C.blueLight else C.redLight, Enum.Material.Neon)
-			-- Crowd: pixel spectators sit on each tier.
-			local count = 26
+			-- Crowd: dense pixel spectators sit on each tier.
+			local count = 34
 			for i = 0, count - 1 do
-				local px = -standHalfX + 4 + i * ((standHalfX * 2 - 8) / (count - 1))
+				local px = -standHalfX + 3 + i * ((standHalfX * 2 - 6) / (count - 1))
 				local jitter = ((i * 7 + tier * 5 + (if sz > 0 then 3 else 0)) % 5) * 0.12
 				local bodyCol = CROWD_COLORS[(i * 3 + tier * 5 + (if sz > 0 then 2 else 0)) % #CROWD_COLORS + 1]
 				local headCol = CROWD_COLORS[(i * 5 + tier + (if sz > 0 then 4 else 1)) % #CROWD_COLORS + 1]
 				local seatCol = if (i + tier) % 2 == 0 then C.standC else C.standB
 				-- Seat block.
-				block(stands, "Seat", Vector3.new(1.7, 1.3, 1.4), origin + Vector3.new(px, h + 0.65, zPos + sz * 0.2), seatCol)
+				block(stands, "Seat", Vector3.new(1.5, 1.3, 1.3), origin + Vector3.new(px, h + 0.65, zPos + sz * 0.2), seatCol)
 				-- Fan body + head.
-				block(stands, "FanBody", Vector3.new(1.25, 1.25 + jitter, 1.0), origin + Vector3.new(px, h + 1.3 + (1.25 + jitter) * 0.5, zPos + sz * 0.2), bodyCol)
-				ball(stands, "FanHead", 1.02, origin + Vector3.new(px, h + 2.62 + jitter, zPos + sz * 0.2), headCol)
+				block(stands, "FanBody", Vector3.new(1.15, 1.2 + jitter, 0.95), origin + Vector3.new(px, h + 1.3 + (1.2 + jitter) * 0.5, zPos + sz * 0.2), bodyCol)
+				ball(stands, "FanHead", 0.95, origin + Vector3.new(px, h + 2.58 + jitter, zPos + sz * 0.2), headCol)
 			end
 		end
 		-- Back wall of the stand + big banner.
 		local backZ = sz * (tierStart + tierCount * tierDepth + 1.2)
-		local wallH = 8.6
+		local wallH = 12.4
 		block(stands, "StandBackWall", Vector3.new(standHalfX * 2 + 6, wallH, 1.6), origin + Vector3.new(0, wallH * 0.5, backZ), C.navyMid, nil, 0, true)
 		block(stands, "StandBackGlow", Vector3.new(standHalfX * 2 + 6, 0.35, 0.4), origin + Vector3.new(0, wallH - 0.4, backZ - sz * 0.9), if sz < 0 then C.blueLight else C.redLight, Enum.Material.Neon)
 		for i = -1, 1 do
@@ -360,8 +361,8 @@ local function buildPitch(f: Folder, cfg: any, origin: Vector3)
 			local s = sign(
 				stands,
 				"StandBanner",
-				Vector3.new(34, 3.4, 0.4),
-				origin + Vector3.new(i * 44, 6.2, backZ - sz * 0.95),
+				Vector3.new(34, 3.8, 0.4),
+				origin + Vector3.new(i * 44, 9.3, backZ - sz * 0.95),
 				face,
 				text,
 				textCol,
@@ -371,11 +372,34 @@ local function buildPitch(f: Folder, cfg: any, origin: Vector3)
 		end
 	end
 
+	-- ------------------------------------------------ blue paw banners -----
+	-- Tall royal-blue paw banners on white poles along both touchlines
+	-- (Reference §15 preview: the vertical blue flags with white paws).
+	local bannerXs = { -60, -20, 20, 60 }
+	for _, sz in ipairs({ -1, 1 }) do
+		for _, bxPos in ipairs(bannerXs) do
+			local bzPos = sz * (bz + 1.1)
+			block(stands, "PawPole", Vector3.new(0.5, 15.5, 0.5), origin + Vector3.new(bxPos, 7.75, bzPos), C.white)
+			ball(stands, "PawPoleCap", 0.7, origin + Vector3.new(bxPos, 15.6, bzPos), C.white)
+			block(stands, "PawFlag", Vector3.new(6.2, 9.0, 0.34), origin + Vector3.new(bxPos - 2.6, 10.2, bzPos), C.blue)
+			-- White paw emblem built from flat discs on the pitch-facing side.
+			local faceZ = bzPos - sz * 0.22
+			local function pawDot(name: string, dz: number, y: number, r: number)
+				ball(stands, name, r, origin + Vector3.new(bxPos - 2.6 + dz, y, faceZ), C.white)
+			end
+			pawDot("PawPad", 0, 9.4, 1.25)
+			pawDot("PawToe", -1.45, 11.1, 0.55)
+			pawDot("PawToe", -0.5, 11.9, 0.55)
+			pawDot("PawToe", 0.5, 11.9, 0.55)
+			pawDot("PawToe", 1.45, 11.1, 0.55)
+		end
+	end
+
 	-- -------------------------------------------------------- floodlights ---
 	local flood = Instance.new("Folder")
 	flood.Name = "Floodlights"
 	flood.Parent = f
-	local towerH = 25
+	local towerH = 31
 	for _, sx in ipairs({ -1, 1 }) do
 		for _, sz in ipairs({ -1, 1 }) do
 			local px, pz = sx * 78, sz * 67
@@ -384,7 +408,7 @@ local function buildPitch(f: Folder, cfg: any, origin: Vector3)
 			-- Head points toward the pitch centre.
 			local dir = Vector3.new(-sx * 0.62, -0.45, -sz * 0.62).Unit
 			local headPos = origin + Vector3.new(px, towerH + 0.6, pz)
-			local head = block(flood, "Head", Vector3.new(7.2, 3.4, 0.7), headPos, C.steelDark, nil, 0, true)
+			local head = block(flood, "Head", Vector3.new(8.6, 3.8, 0.7), headPos, C.steelDark, nil, 0, true)
 			head.CFrame = CFrame.lookAt(headPos, headPos + dir)
 			local lampPos = headPos + dir * 0.5
 			for i = -1, 1 do

@@ -6,20 +6,31 @@
 
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
+local Terrain = game:GetService("Terrain")
 
 Players.CharacterAutoLoads = false
 
 pcall(function()
-	-- Bright midday look of the reference images: blue sky, vivid greens.
-	Lighting.ClockTime = 13.8
-	Lighting.Brightness = 2.85
-	Lighting.Ambient = Color3.fromRGB(152, 164, 184)
-	Lighting.OutdoorAmbient = Color3.fromRGB(188, 200, 220)
+	-- Bright midday look of the reference images: saturated blue sky, vivid
+	-- greens. Brightness/ambient are kept moderate so Roblox's tone mapping
+	-- does not wash the pitch and stands out to pastel (Reference 3 / 5).
+	Lighting.ClockTime = 12.6
+	Lighting.Brightness = 2.0
+	Lighting.Ambient = Color3.fromRGB(96, 104, 122)
+	Lighting.OutdoorAmbient = Color3.fromRGB(136, 148, 170)
 	Lighting.GeographicLatitude = 20
-	Lighting.ShadowSoftness = 0.3
-	Lighting.EnvironmentDiffuseScale = 0.62
-	Lighting.EnvironmentSpecularScale = 0.4
-	Lighting.ExposureCompensation = 0.2
+	Lighting.ShadowSoftness = 0.35
+	Lighting.EnvironmentDiffuseScale = 0.55
+	Lighting.EnvironmentSpecularScale = 0.35
+	Lighting.ExposureCompensation = 0
+end)
+
+pcall(function()
+	-- Bright blue sky with puffy white clouds (Reference §15 preview).
+	Terrain.Clouds.Enabled = true
+	Terrain.Clouds.Density = 0.55
+	Terrain.Clouds.Cover = 0.62
+	Terrain.Clouds.Color = Color3.fromRGB(255, 255, 255)
 end)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

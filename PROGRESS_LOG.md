@@ -3,6 +3,51 @@
 > Chronological record for the UPDATED specification work (2026-12-26 onward). Older history: `WORK_LOG.md`, `PROJECT_PROGRESS.md`.
 > Rule: record only what was actually done and observed. Newest session first.
 
+## 2026-12-27 — Session 4: §15/second fidelity pass (HUD, goal overlay, shield rebuild, logo, panels), Studio re-verification + Replay click verified
+
+### Starting state (found, not created this session)
+- HEAD `71e66ef` (Session 3) on branch `3d-redesign`. Session 3 build `502,890` B verified single-client only; Replay/Back clicks, Settings/Profile panels unverified.
+- This session began from the owner's "continue to match the PDF as closely as technically possible" directive: compared `docs/previews/` against `docs/reference/updated_pdf/` (Ref 3, 4, 5, 6, §15 p.16), then implemented a second visual fidelity pass in the working tree, rebuilt, and re-ran Studio Play Solo.
+
+### Source changes (11 modules + previews)
+- `src/server/init.server.luau`: lighting retuned for the bright reference look — `ClockTime 12.6`, `Brightness 2.0`, `Ambient (96,104,122)`, `OutdoorAmbient (136,148,170)`, `ShadowSoftness 0.35`, `EnvDiffuse 0.55`, `EnvSpecular 0.35`, `ExposureCompensation 0`; `Terrain.Clouds` Enabled, Density 0.55, Cover 0.62, white (in pcall).
+- `src/shared/Config.luau`: `Camera.Match.Distance` 20 → 15.5; `ResultSeconds` 6 (auto-return countdown now 6 s).
+- `src/spritekit/SpriteEntity.luau`: cat billboard 0.095 studs/px (~4.6×5.5 studs); ball 0.10 studs/px (~4.0×3.4 studs).
+- `src/server/StadiumBuilder.luau`: saturated palette — pitch grassA (74,196,54), grassB (46,158,46), apron (38,132,46); stands standA (78,104,214), standB (58,80,186), standC (112,142,240), pinkBloom (255,124,204); six tiers (`tierDepth=3.0`, `tierCount=6`, `h=1.6+tier*1.55`, `standHalfX=76`, 34 fans/tier, `wallH=12.4`); banners y=9.3 size 34×3.8; blue paw banners on white poles at x {-60,-20,20,60} (pole 15.5, flag 6.2×9.0 at y=10.2, ball-built paw dots); floodlights `towerH=31`, head 8.6×3.8.
+- `src/server/LobbyBuilder.luau`: enriched palette — tileA (188,168,238), tileB (170,148,226), grout (104,88,158), grass (86,196,76), leaf (62,190,74), pinkBloom (255,124,204), pinkBloomLight (255,178,228), pinkBloomDeep (236,84,174).
+- `src/client/WorldRenderer.luau`: shield rebuilt larger — outer ring 36 Neon segments (0,132,214), 1.24× arc length, thickness `r*0.105`, transparency 0; inner ring 24 Neon segments (74,204,255), 1.26×, transparency 0.22; four paw pads Neon (0,150,222) at 45/135/225/315°; centre pad Neon (112,228,255); ForceField wall (50,190,255) base transparency 0.68; new `DomeGlass` skin (Part Ball, Smooth, (92,214,255), Size d*1.03 × d*1.09 × d*1.03, base transparency 0.6, hidden when inactive); render pulse pad 0.45+0.12p, wall 0.64+0.10p, skin 0.56+0.08p. Name tags now only in lobby: `setNameTagsEnabled(phase == "lobby")`, `applyMatchSnapshot` calls `setNameTagsEnabled(false)`.
+- `src/client/Hud.luau`: darker teal action buttons (TEAL_TOP (48,134,146), TEAL_MID (22,86,98), TEAL_BOT (8,46,58), TEAL_STROKE (130,214,224), rim 0.9, stroke 3.5, inner rim (190,240,246)); top bar gradient blue→navy→red with navy score pill (9,20,52) radius 18, scores TextSize 40s, names TextScaled 25s; timer capsule `capW=128s`, `capH=36s` at (0.5,0,1,-3s), `modeLabel.Visible=false`, timer centred TextSize 27s; goal overlay: 4 blue streak ImageLabels behind GOAL!, banner `banW=min(vw-40,620*gk*s)`, `banH=110*gk*s`, TextScaled, `banY=barTop+barH+capH+6s`; flanking navy paw chips 54×54; reset chip `150*gk*s × 54*gk*s` at `banY+banH+6*gk*s` with clock 34*gk*s + label width `chipW-66*gk*s`; sub-caption `min(vw-40,430*gk*s) × 30*gk*s` TextSize 22*gk*s; `setSnapshot` formats `%02d:%02d`; `updateGoalReset` shows banner/toast/paws/streaks whenever goalGroup visible, reset chip/label/clock/sub only while resetting.
+- `src/client/MenuGui.luau`: `HUNT` gradient changed yellow→orange (255,240,120)/(255,200,56)/(255,128,24); panelFrame 470 tall; panelClose 240×62 at (0.5,0,1,-88); Profile layout compacted (faces y0 100 px, name y100, stats y150, note y198); `showPanel` hides `wash`/`root` and shows overlay + panelFrame; closing restores only if `self.visible`.
+- `src/client/ModeSelectGui.luau`: NEON_FRAME (96,196,255); cards CARD_TOP (30,72,172), mid (16,42,108), CARD_BOTTOM (8,20,62); inner line (140,220,255) thickness 2 transparency 0.62.
+- `docs/previews/`: replaced `p1_main_menu.png`, `p2_lobby.png`, `p3_hall.png`, `p4_match_hud.png`, `p6_goal_overlay.png`; added `p1b_settings.png`, `p1c_profile.png`. `p3_hall_queued.png` and `p7_result.png` remain from Session 3 build (not recaptured).
+
+### Checks run (this session)
+- `scripts/test.ps1` → **115 passed, 0 failed** (final tree).
+- `scripts/build.ps1` → `build/BALL_HUNT.rbxlx` = **511,597 bytes**, SHA-256 `77388DAF2478DAC686BC4BE44AEBBDAF0A3250D2AE17E1BE9DCC31767012552B`.
+- Studio 0.751 Play Solo on the final build (PC, 902×454 viewport):
+  - Menu: yellow→orange HUNT wordmark, brighter pitch/sky, orange Play/Settings/Profile — `p1_main_menu.png`.
+  - Settings panel opens clean (no menu bleed-through), Sound = On and Camera speed = Medium rows visible, Back clear — `p1b_settings.png`. Profile panel opens clean: faces, "3mk_Infinity", stats, note, Back no overlap — `p1c_profile.png`. Back returns to menu; Play enters lobby.
+  - Lobby: pastel tiles, paw banners, blossom trees, PLAY portal, BALL HUNT billboard, waiting pill "Waiting for players... 1/10", caption, local cat — `p2_lobby.png`.
+  - Hall: brighter mode cards, 5 cards + JOIN QUEUE + Back — `p3_hall.png`; joined 1v1 queue.
+  - Match: scoreboard "Blue 0 - 0 Red" with faces + navy score box + timer capsule `01:57`; paw Pass / rugby Kick buttons; shield ring visible as bright white dashed outer segments (gap: dome skin not visibly cyan in captures).
+  - GOAL! overlay: yellow/orange GOAL!, blue streak fan, flanking navy paw chips, navy toast "Goal! Red Scored!", cyan "3s" capsule with clock icon, caption "No one can reach the ball!", gold score update 0–1 — `p6_goal_overlay.png`.
+  - Result overlay: "RED TEAM WINS!", faces + 0 : 3, "1v1 - First to 3 goals", auto-countdown, green REPLAY + blue BACK TO LOBBY.
+  - **Replay click VERIFIED:** repeated clicks on the result REPLAY button produced successive server log lines `match started mode=1v1 players=1` at 14:14:02, 14:14:33, 14:15:01 UTC after `match ended mode=1v1` → button + `Replay` remote + server handler work end-to-end.
+  - Startup log: `[BallHunt] server ready (v0.2.0) - 3241 world instances`.
+- **NOT verified this session:** Back to Lobby click; Settings toggles / Sound click re-clicked; right-drag orbit, Space/E individually; audio audibility; Local Server multi-client M1–M7; Device/mobile D2–D4; profiling P1; owner publish U1–U3. Dome/shield still renders brighter/whiter than the §15 cyan dome.
+
+### Visual previews & approval record (10-minute rule)
+- Updated previews presented to owner in this session's report (2026-12-27); no owner reply recorded at write time → per the rule the reference-locked build stays and any revision request is logged here and applied in a follow-up commit. No new visual direction was invented; only the closest faithful reading of Ref 3/4/5/6 + p.16.
+
+### Documentation & backup
+- Updated: `PROGRESS_LOG.md` (this entry), `PROJECT_STATUS.md`, `IMPLEMENTATION_PLAN.md`, `QA_CHECKLIST.md`, `TECHNICAL_DOCUMENTATION.md`, `AI_HANDOVER.md`, `MASTER_PLAN.md`, `KNOWN_ISSUES.md`, `README.md`, `docs/previews/README.md`.
+- Backups unchanged: `backups/BALL_HUNT_pre_goal_reset_v0.2.0.rbxlx` (531,318 B), `backups/BALL_HUNT_source_build_463265_20261226_pre_reference_upgrade.rbxlx` (463,265 B), `backups/BALL_HUNT_studio_saved_20261226_pre_reference_upgrade.rbxlx` (543,270 B).
+
+### Next task
+- Studio Play Solo quick pass for Back to Lobby click + Settings toggle clicks + right-drag/Space/E; optional shield dome fix (outer ring still renders white); then Local Server multi-client M1–M7, Device D2–D4, profiling P1, owner private publish U1–U3. Owner review of `docs/previews/` still pending.
+
+---
+
 ## 2026-12-27 — Session 3: Reference-locked visual upgrade recorded, HUD §15 fixes, Replay, loading screen, Studio Play Solo re-verification
 
 ### Starting state (found, not created this session)

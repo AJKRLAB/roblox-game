@@ -34,7 +34,9 @@ Config.Arena = {
 Config.Camera = {
 	FieldOfView = 68,
 	Match = {
-		Distance = 20, -- studs behind the local cat (close third-person like Ref 5)
+		-- Mid-close third-person orbit (Reference 5 / §15 preview: the cat
+		-- fills about a quarter of the viewport height with the goal ahead).
+		Distance = 15.5, -- studs behind the local cat
 		Height = 11, -- target offset height of the orbit base
 		PitchDegrees = 30, -- downward orbit pitch (clamped below)
 		MinPitchDegrees = 16,

@@ -260,7 +260,7 @@ function MenuGui.new(player: Player, callbacks: { [string]: any }?)
 		Rotation = 90,
 	}, self.ballWord)
 
-	-- "HUNT" — white/cream fill, navy stroke.
+	-- "HUNT" — bold yellow-to-orange fill, navy stroke (Reference 6 logo).
 	local huntRow = new("Frame", {
 		Name = "HuntRow",
 		BackgroundTransparency = 1,
@@ -272,9 +272,9 @@ function MenuGui.new(player: Player, callbacks: { [string]: any }?)
 	self.huntWord = makeWord(huntRow, "HuntWord", "HUNT", false)
 	new("UIGradient", {
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 252)),
-			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(255, 246, 222)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(228, 214, 190)),
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 240, 120)),
+			ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 200, 56)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 128, 24)),
 		}),
 		Rotation = 90,
 	}, self.huntWord)
@@ -436,7 +436,7 @@ function MenuGui.new(player: Player, callbacks: { [string]: any }?)
 		Name = "Panel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(560, 430),
+		Size = UDim2.fromOffset(560, 470),
 		BackgroundColor3 = NAVY_SOFT,
 		BorderSizePixel = 0,
 		Visible = false,
@@ -466,8 +466,8 @@ function MenuGui.new(player: Player, callbacks: { [string]: any }?)
 
 	self.panelClose = makeButton(self.panelFrame, "Back", "back", STYLE_BLUE)
 	self.panelClose.AnchorPoint = Vector2.new(0.5, 0)
-	self.panelClose.Position = UDim2.new(0.5, 0, 1, -96)
-	self.panelClose.Size = UDim2.fromOffset(240, 72)
+	self.panelClose.Position = UDim2.new(0.5, 0, 1, -88)
+	self.panelClose.Size = UDim2.fromOffset(240, 62)
 	self.panelClose:FindFirstChild("Label").TextSize = 34
 	self.panelClose.Activated:Connect(function()
 		self:showPanel(nil)
@@ -588,8 +588,8 @@ function MenuGui:_buildProfileBody()
 		fallbackColor = Color3.fromRGB(38, 108, 240),
 		fallbackText = "B",
 	})
-	faceBlue.Position = UDim2.fromOffset(100, 4)
-	faceBlue.Size = UDim2.fromOffset(110, 110)
+	faceBlue.Position = UDim2.fromOffset(100, 0)
+	faceBlue.Size = UDim2.fromOffset(100, 100)
 	faceBlue.ScaleType = Enum.ScaleType.Fit
 
 	local faceRed = SpriteFactory.newImageLabel({
@@ -600,14 +600,14 @@ function MenuGui:_buildProfileBody()
 		fallbackColor = Color3.fromRGB(235, 66, 62),
 		fallbackText = "R",
 	})
-	faceRed.Position = UDim2.fromOffset(250, 4)
-	faceRed.Size = UDim2.fromOffset(110, 110)
+	faceRed.Position = UDim2.fromOffset(250, 0)
+	faceRed.Size = UDim2.fromOffset(100, 100)
 	faceRed.ScaleType = Enum.ScaleType.Fit
 
 	self.nameLabel = new("TextLabel", {
 		Name = "PlayerName",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 122),
+		Position = UDim2.fromOffset(0, 100),
 		Size = UDim2.new(1, 0, 0, 44),
 		Font = Theme.Fonts.Display,
 		Text = self.stats.name,
@@ -618,7 +618,7 @@ function MenuGui:_buildProfileBody()
 	self.statsLabel = new("TextLabel", {
 		Name = "Stats",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 176),
+		Position = UDim2.fromOffset(0, 150),
 		Size = UDim2.new(1, 0, 0, 70),
 		Font = Theme.Fonts.Bold,
 		Text = "",
@@ -629,7 +629,7 @@ function MenuGui:_buildProfileBody()
 	local note = new("TextLabel", {
 		Name = "Note",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 236),
+		Position = UDim2.fromOffset(0, 198),
 		Size = UDim2.new(1, 0, 0, 40),
 		Font = Theme.Fonts.Body,
 		Text = "Session stats only — nothing is saved between servers.",
@@ -675,8 +675,17 @@ function MenuGui:showPanel(kind: string?)
 	if not kind then
 		self.overlay.Visible = false
 		self.panelFrame.Visible = false
+		-- Restore the menu under the panel if the menu is still showing.
+		if self.visible then
+			self.wash.Visible = true
+			self.root.Visible = true
+		end
 		return
 	end
+	-- Panels take over the screen: hide the wash and menu buttons behind them
+	-- so they cannot bleed through or intercept clicks.
+	self.wash.Visible = false
+	self.root.Visible = false
 	self.overlay.Visible = true
 	self.panelFrame.Visible = true
 	self.settingsBody.Visible = kind == "settings"
@@ -685,7 +694,7 @@ function MenuGui:showPanel(kind: string?)
 	self:_refreshSettingsRows()
 	self:_refreshProfile()
 	self.panelClose.Parent = self.panelFrame
-	-- Panels should sit above the dim overlay.
+	-- Panels sit above the dim overlay.
 	self.overlay.Parent = self.gui
 	self.panelFrame.Parent = self.gui
 end
@@ -741,7 +750,7 @@ function MenuGui:relayout()
 		setButtonFont(self.profileButton, 46)
 
 		local panelScale = math.min(vw / 620, vh / 520)
-		self.panelFrame.Size = UDim2.fromOffset(560, 430)
+		self.panelFrame.Size = UDim2.fromOffset(560, 470)
 		self.panelFrame.UIScale.Scale = math.clamp(panelScale, 0.55, 1.25)
 	else
 		local dw, dh = 1280, 720

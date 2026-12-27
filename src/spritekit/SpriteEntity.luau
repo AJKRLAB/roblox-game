@@ -23,8 +23,8 @@ local SpriteData = require(Shared.SpriteData)
 local SpriteAnimator = require(Shared.SpriteAnimator)
 local SpriteFactory = require(script.Parent.SpriteFactory)
 
-local CAT_STUDS_PER_PIXEL = 0.085 -- 48 x 58 px -> ~4.1 x 4.9 studs
-local BALL_STUDS_PER_PIXEL = 0.075 -- 40 x 34 px -> ~3.0 x 2.55 studs
+local CAT_STUDS_PER_PIXEL = 0.095 -- 48 x 58 px -> ~4.6 x 5.5 studs
+local BALL_STUDS_PER_PIXEL = 0.10 -- 40 x 34 px -> ~4.0 x 3.4 studs
 
 local TEAM_FALLBACK = {
 	Blue = Color3.fromRGB(38, 108, 240),
