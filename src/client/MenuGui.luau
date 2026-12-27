@@ -1,11 +1,12 @@
--- BALL HUNT — main menu overlay (Reference B style).
--- Shown over the 3D lobby plaza framed by the menu camera. Contains the stacked
--- BALL HUNT logo with rugby ball, tagline, big Blue/Red pixel cats and the
--- Play / Settings / Profile buttons, plus session-only Settings and Profile
--- panels. All artwork comes from the generated SpriteData icons/sprites.
+-- BALL HUNT — main menu overlay (Reference 5 top-left + Reference 6 logo).
+-- Shown over the bright 3D plaza framed by the menu camera. Contains the
+-- stacked pixel-style BALL HUNT wordmark (blue BALL / white HUNT, rugby ball
+-- and blue + red paws), tagline, large Blue/Red pixel cats and the green Play
+-- / navy Settings / navy Profile buttons, plus session-only Settings and
+-- Profile panels. All artwork comes from the generated SpriteData icons/sprites.
 --
--- Responsive: landscape uses the side-by-side Reference B layout (1280x720
--- design canvas); portrait reflows into a stacked 720x1280 design canvas.
+-- Responsive: landscape uses the side-by-side layout (1280x720 design canvas);
+-- portrait reflows into a stacked 720x1280 design canvas.
 -- Safe areas: GuiService insets are read on relayout (notch/status bar).
 
 local GuiService = game:GetService("GuiService")
@@ -23,9 +24,20 @@ local NAVY_SOFT = Color3.fromRGB(16, 34, 72)
 local WHITE = Color3.fromRGB(255, 252, 243)
 local CREAM = Color3.fromRGB(255, 240, 208)
 local GOLD = Color3.fromRGB(255, 201, 64)
-local BLUE_BTN = Color3.fromRGB(38, 108, 240)
-local BLUE_BTN_LIGHT = Color3.fromRGB(84, 160, 255)
-local BLUE_BTN_DARK = Color3.fromRGB(18, 62, 176)
+
+-- Button palettes (Reference 5 top-left: green Play, blue Settings/Profile).
+local STYLE_GREEN = {
+	top = Color3.fromRGB(138, 240, 104),
+	mid = Color3.fromRGB(60, 188, 68),
+	bottom = Color3.fromRGB(22, 116, 40),
+	stroke = Color3.fromRGB(10, 58, 22),
+}
+local STYLE_BLUE = {
+	top = Color3.fromRGB(68, 132, 252),
+	mid = Color3.fromRGB(36, 84, 204),
+	bottom = Color3.fromRGB(16, 46, 146),
+	stroke = Color3.fromRGB(8, 22, 72),
+}
 
 local function new(className: string, props: { [string]: any }, parent: Instance?): any
 	local inst = Instance.new(className)
@@ -47,11 +59,11 @@ local function addStroke(parent: Instance, color: Color3, thickness: number, tra
 	}, parent)
 end
 
--- Blue glossy rounded button like Reference B's right-hand column.
-local function makeButton(parent: Instance, text: string, iconName: string): TextButton
+-- Glossy rounded menu button (icon on the left, outlined label).
+local function makeButton(parent: Instance, text: string, iconName: string, style: any): TextButton
 	local btn = new("TextButton", {
 		Name = "Btn_" .. text,
-		BackgroundColor3 = BLUE_BTN,
+		BackgroundColor3 = style.mid,
 		AutoButtonColor = false,
 		Text = "",
 		BorderSizePixel = 0,
@@ -59,21 +71,34 @@ local function makeButton(parent: Instance, text: string, iconName: string): Tex
 	new("UICorner", { CornerRadius = UDim.new(0, 26) }, btn)
 	new("UIGradient", {
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, BLUE_BTN_LIGHT),
-			ColorSequenceKeypoint.new(0.45, BLUE_BTN),
-			ColorSequenceKeypoint.new(1, BLUE_BTN_DARK),
+			ColorSequenceKeypoint.new(0, style.top),
+			ColorSequenceKeypoint.new(0.45, style.mid),
+			ColorSequenceKeypoint.new(1, style.bottom),
 		}),
 		Rotation = 90,
 	}, btn)
-	addStroke(btn, Color3.fromRGB(8, 26, 84), 4)
+	addStroke(btn, style.stroke, 4)
+	-- Inner light rim.
+	local rim = new("Frame", {
+		Name = "Rim",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, -8, 1, -8),
+		ZIndex = 2,
+	}, btn)
+	new("UICorner", { CornerRadius = UDim.new(0, 22) }, rim)
+	addStroke(rim, Color3.fromRGB(255, 255, 255), 2, 0.62)
 	-- Soft highlight band near the top of the button.
 	local gloss = new("Frame", {
 		Name = "Gloss",
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		BackgroundTransparency = 0.82,
+		BackgroundTransparency = 0.78,
 		BorderSizePixel = 0,
-		Position = UDim2.fromScale(0.04, 0.08),
-		Size = UDim2.fromScale(0.92, 0.3),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 6),
+		Size = UDim2.new(1, -20, 0.34, 0),
+		ZIndex = 1,
 	}, btn)
 	new("UICorner", { CornerRadius = UDim.new(1, 0) }, gloss)
 
@@ -89,6 +114,7 @@ local function makeButton(parent: Instance, text: string, iconName: string): Tex
 	icon.Position = UDim2.new(0, 26, 0.5, 0)
 	icon.Size = UDim2.fromOffset(54, 54)
 	icon.ScaleType = Enum.ScaleType.Fit
+	icon.ZIndex = 3
 
 	local label = new("TextLabel", {
 		Name = "Label",
@@ -102,10 +128,44 @@ local function makeButton(parent: Instance, text: string, iconName: string): Tex
 		TextScaled = false,
 		TextSize = 44,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 3,
 	}, btn)
-	addStroke(label, Color3.fromRGB(8, 24, 70), 3.5)
+	addStroke(label, style.stroke, 3.5)
 
 	return btn
+end
+
+-- Two-layer pixel lettering: a white halo label behind a gradient-filled label
+-- with a thick navy stroke (Reference 6 logo sticker look).
+local function makeWord(parent: Instance, name: string, text: string, halo: boolean): TextLabel
+	if halo then
+		local back = new("TextLabel", {
+			Name = name .. "Halo",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Font = Theme.Fonts.Display,
+			Text = text,
+			TextColor3 = WHITE,
+			TextScaled = true,
+			ZIndex = 1,
+		}, parent)
+		back.Position = UDim2.fromScale(0, 0)
+		addStroke(back, WHITE, 16)
+		back.ZIndex = 1
+	end
+	local label = new("TextLabel", {
+		Name = name,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0, 0),
+		Size = UDim2.fromScale(1, 1),
+		Font = Theme.Fonts.Display,
+		Text = text,
+		TextColor3 = WHITE,
+		TextScaled = true,
+		ZIndex = 2,
+	}, parent)
+	addStroke(label, Color3.fromRGB(8, 18, 46), 8)
+	return label
 end
 
 function MenuGui.new(player: Player, callbacks: { [string]: any }?)
@@ -126,26 +186,27 @@ function MenuGui.new(player: Player, callbacks: { [string]: any }?)
 		Enabled = false,
 	}, player:WaitForChild("PlayerGui"))
 
-	-- Translucent gradient wash so the logo stays readable over the 3D plaza.
+	-- Light sunny wash: keeps the bright plaza visible while the logo, cats and
+	-- buttons stay readable (Reference 5 top-left has no dark overlay).
 	self.wash = new("Frame", {
 		Name = "Wash",
-		BackgroundColor3 = Color3.fromRGB(12, 24, 60),
+		BackgroundColor3 = Color3.fromRGB(190, 226, 255),
 		BorderSizePixel = 0,
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 0,
 	}, self.gui)
 	new("UIGradient", {
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(12, 26, 62)),
-			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(18, 36, 84)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 20, 46)),
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 208, 255)),
+			ColorSequenceKeypoint.new(0.45, Color3.fromRGB(226, 242, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 246, 232)),
 		}),
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.22),
-			NumberSequenceKeypoint.new(0.55, 0.5),
-			NumberSequenceKeypoint.new(1, 0.72),
+			NumberSequenceKeypoint.new(0, 0.86),
+			NumberSequenceKeypoint.new(0.45, 0.9),
+			NumberSequenceKeypoint.new(1, 0.78),
 		}),
-		Rotation = 20,
+		Rotation = 90,
 	}, self.wash)
 
 	-- Design-space root: 1280x720 landscape or 720x1280 portrait, centred.
@@ -175,9 +236,77 @@ function MenuGui.new(player: Player, callbacks: { [string]: any }?)
 	logoBall.AnchorPoint = Vector2.new(0.5, 0.5)
 	logoBall.Position = UDim2.fromOffset(474, 122)
 	logoBall.Size = UDim2.fromOffset(128, 108)
-	logoBall.Rotation = -14
+	logoBall.Rotation = 18
 	logoBall.ScaleType = Enum.ScaleType.Fit
+	logoBall.ZIndex = 4
 	self.logoBall = logoBall
+
+	-- "BALL" — blue gradient fill, navy stroke inside a white halo.
+	local ballRow = new("Frame", {
+		Name = "BallRow",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(40, 6),
+		Size = UDim2.fromOffset(360, 122),
+		Rotation = -3,
+	}, self.logoBox)
+	ballRow.ZIndex = 1
+	self.ballWord = makeWord(ballRow, "BallWord", "BALL", true)
+	new("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(140, 206, 255)),
+			ColorSequenceKeypoint.new(0.42, Color3.fromRGB(56, 136, 252)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 70, 200)),
+		}),
+		Rotation = 90,
+	}, self.ballWord)
+
+	-- "HUNT" — white/cream fill, navy stroke.
+	local huntRow = new("Frame", {
+		Name = "HuntRow",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(98, 112),
+		Size = UDim2.fromOffset(420, 150),
+		Rotation = -3,
+	}, self.logoBox)
+	huntRow.ZIndex = 1
+	self.huntWord = makeWord(huntRow, "HuntWord", "HUNT", false)
+	new("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 252)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(255, 246, 222)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(228, 214, 190)),
+		}),
+		Rotation = 90,
+	}, self.huntWord)
+
+	-- Blue + red paw marks (Reference 6).
+	local pawBlue = SpriteFactory.newImageLabel({
+		kind = "icon",
+		key = "paw",
+		name = "PawBlue",
+		parent = self.logoBox,
+		fallbackColor = Color3.fromRGB(38, 108, 240),
+		fallbackText = "P",
+	})
+	pawBlue.Position = UDim2.fromOffset(2, 178)
+	pawBlue.Size = UDim2.fromOffset(92, 92)
+	pawBlue.Rotation = -18
+	pawBlue.ScaleType = Enum.ScaleType.Fit
+	self.pawBlue = pawBlue
+
+	local pawRed = SpriteFactory.newImageLabel({
+		kind = "icon",
+		key = "paw_red",
+		name = "PawRed",
+		parent = self.logoBox,
+		fallbackColor = Color3.fromRGB(235, 66, 62),
+		fallbackText = "P",
+	})
+	pawRed.Position = UDim2.fromOffset(478, 174)
+	pawRed.Size = UDim2.fromOffset(96, 96)
+	pawRed.Rotation = 16
+	pawRed.ScaleType = Enum.ScaleType.Fit
+	self.pawRed = pawRed
 
 	local sparkle = SpriteFactory.newImageLabel({
 		kind = "icon",
@@ -187,8 +316,8 @@ function MenuGui.new(player: Player, callbacks: { [string]: any }?)
 		fallbackColor = GOLD,
 		fallbackText = "+",
 	})
-	sparkle.Position = UDim2.fromOffset(514, 52)
-	sparkle.Size = UDim2.fromOffset(42, 42)
+	sparkle.Position = UDim2.fromOffset(542, 38)
+	sparkle.Size = UDim2.fromOffset(44, 44)
 	sparkle.ScaleType = Enum.ScaleType.Fit
 
 	local sparkle2 = SpriteFactory.newImageLabel({
@@ -199,50 +328,46 @@ function MenuGui.new(player: Player, callbacks: { [string]: any }?)
 		fallbackColor = GOLD,
 		fallbackText = "+",
 	})
-	sparkle2.Position = UDim2.fromOffset(58, 34)
-	sparkle2.Size = UDim2.fromOffset(30, 30)
+	sparkle2.Position = UDim2.fromOffset(8, 66)
+	sparkle2.Size = UDim2.fromOffset(32, 32)
 	sparkle2.ScaleType = Enum.ScaleType.Fit
-
-	local ballText = new("TextLabel", {
-		Name = "BallWord",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(18, 8),
-		Size = UDim2.fromOffset(330, 126),
-		Font = Theme.Fonts.Display,
-		Text = "BALL",
-		TextColor3 = WHITE,
-		TextSize = 122,
-		TextScaled = false,
-		Rotation = -4,
-	}, self.logoBox)
-	addStroke(ballText, NAVY, 10)
-
-	local huntText = new("TextLabel", {
-		Name = "HuntWord",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(74, 116),
-		Size = UDim2.fromOffset(390, 138),
-		Font = Theme.Fonts.Display,
-		Text = "HUNT",
-		TextColor3 = Color3.fromRGB(255, 224, 130),
-		TextSize = 134,
-		TextScaled = false,
-		Rotation = -4,
-	}, self.logoBox)
-	addStroke(huntText, NAVY, 10)
 
 	self.tagline = new("TextLabel", {
 		Name = "Tagline",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(26, 252),
-		Size = UDim2.fromOffset(520, 42),
+		Position = UDim2.fromOffset(70, 266),
+		Size = UDim2.fromOffset(460, 42),
 		Font = Theme.Fonts.Bold,
 		Text = "Team up  •  Play  •  Score!",
-		TextColor3 = Color3.fromRGB(232, 240, 255),
+		TextColor3 = WHITE,
 		TextSize = 30,
 	}, self.logoBox)
-	addStroke(self.tagline, NAVY, 2.5)
-	self.logoBox.Size = UDim2.fromOffset(560, 300)
+	self.tagline.ZIndex = 5
+	addStroke(self.tagline, NAVY, 3)
+
+	self.tagPawL = SpriteFactory.newImageLabel({
+		kind = "icon",
+		key = "paw",
+		name = "TagPawL",
+		parent = self.logoBox,
+		fallbackColor = Color3.fromRGB(38, 108, 240),
+		fallbackText = "",
+	})
+	self.tagPawL.Size = UDim2.fromOffset(30, 30)
+	self.tagPawL.ScaleType = Enum.ScaleType.Fit
+	self.tagPawR = SpriteFactory.newImageLabel({
+		kind = "icon",
+		key = "paw",
+		name = "TagPawR",
+		parent = self.logoBox,
+		fallbackColor = Color3.fromRGB(38, 108, 240),
+		fallbackText = "",
+	})
+	self.tagPawR.Size = UDim2.fromOffset(30, 30)
+	self.tagPawR.ScaleType = Enum.ScaleType.Fit
+	self.tagPawR.Rotation = 180
+
+	self.logoBox.Size = UDim2.fromOffset(600, 320)
 
 	-- ------------------------------------------------------------ cats box --
 	self.catsBox = new("Frame", {
@@ -272,9 +397,9 @@ function MenuGui.new(player: Player, callbacks: { [string]: any }?)
 		BackgroundTransparency = 1,
 	}, self.root)
 
-	self.playButton = makeButton(self.buttonsBox, "Play", "play")
-	self.settingsButton = makeButton(self.buttonsBox, "Settings", "gear")
-	self.profileButton = makeButton(self.buttonsBox, "Profile", "profile")
+	self.playButton = makeButton(self.buttonsBox, "Play", "play", STYLE_GREEN)
+	self.settingsButton = makeButton(self.buttonsBox, "Settings", "gear", STYLE_BLUE)
+	self.profileButton = makeButton(self.buttonsBox, "Profile", "profile", STYLE_BLUE)
 
 	self.playButton.Activated:Connect(function()
 		if not self.visible or self.panel then
@@ -295,20 +420,6 @@ function MenuGui.new(player: Player, callbacks: { [string]: any }?)
 		end
 	end)
 
-	self.version = new("TextLabel", {
-		Name = "Version",
-		BackgroundTransparency = 1,
-		Font = Theme.Fonts.Bold,
-		Text = "BALL HUNT — 3D Redesign",
-		TextColor3 = Color3.fromRGB(200, 214, 240),
-		TextTransparency = 0.25,
-		TextSize = 16,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextYAlignment = Enum.TextYAlignment.Bottom,
-	}, self.gui)
-	self.version.AnchorPoint = Vector2.new(1, 1)
-	self.version.Size = UDim2.fromOffset(360, 26)
-	addStroke(self.version, NAVY, 1.5, 0.4)
 
 	-- ------------------------------------------------------------- panels ---
 	self.overlay = new("Frame", {
@@ -353,7 +464,7 @@ function MenuGui.new(player: Player, callbacks: { [string]: any }?)
 		Size = UDim2.new(1, -80, 1, -190),
 	}, self.panelFrame)
 
-	self.panelClose = makeButton(self.panelFrame, "Back", "back")
+	self.panelClose = makeButton(self.panelFrame, "Back", "back", STYLE_BLUE)
 	self.panelClose.AnchorPoint = Vector2.new(0.5, 0)
 	self.panelClose.Position = UDim2.new(0.5, 0, 1, -96)
 	self.panelClose.Size = UDim2.fromOffset(240, 72)
@@ -397,7 +508,7 @@ function MenuGui:_buildSettingsBody()
 	end
 
 	row(8, "Sound")
-	self.soundButton = makeButton(body, "On", "play")
+	self.soundButton = makeButton(body, "On", "play", STYLE_GREEN)
 	self.soundButton.Position = UDim2.fromOffset(240, 4)
 	self.soundButton.Size = UDim2.fromOffset(200, 60)
 	self.soundButton:FindFirstChild("Label").TextSize = 28
@@ -410,7 +521,7 @@ function MenuGui:_buildSettingsBody()
 	end)
 
 	row(88, "Camera speed")
-	self.sensButton = makeButton(body, "Medium", "gear")
+	self.sensButton = makeButton(body, "Medium", "gear", STYLE_BLUE)
 	self.sensButton.Position = UDim2.fromOffset(240, 84)
 	self.sensButton.Size = UDim2.fromOffset(200, 60)
 	self.sensButton:FindFirstChild("Label").TextSize = 26
@@ -594,6 +705,13 @@ function MenuGui:relayout()
 	local topLeftInset = GuiService:GetGuiInset()
 	local topInset = topLeftInset.Y
 
+	local function setButtonFont(b: any, size: number)
+		local lbl = b:FindFirstChild("Label")
+		if lbl then
+			lbl.TextSize = size
+		end
+	end
+
 	if portrait then
 		local dw, dh = 720, 1280
 		self.root.Size = UDim2.fromOffset(dw, dh)
@@ -601,29 +719,26 @@ function MenuGui:relayout()
 		self.rootScale.Scale = scale
 		self.root.Position = UDim2.new(0.5, 0, 0.5, topInset * 0.5)
 
-		self.logoBox.Size = UDim2.fromOffset(640, 320)
-		self.logoBox.Position = UDim2.fromOffset(40, 70)
-		self.catsBox.Position = UDim2.fromOffset(10, 400)
-		self.catsBox.Size = UDim2.fromOffset(700, 330)
-		self.blueCat.Position = UDim2.fromOffset(70, 0)
-		self.blueCat.Size = UDim2.fromOffset(270, 320)
-		self.redCat.Position = UDim2.fromOffset(360, 0)
-		self.redCat.Size = UDim2.fromOffset(270, 320)
+		self.logoBox.Size = UDim2.fromOffset(600, 320)
+		self.logoBox.Position = UDim2.fromOffset(60, 66)
+		self.catsBox.Position = UDim2.fromOffset(10, 392)
+		self.catsBox.Size = UDim2.fromOffset(700, 340)
+		self.blueCat.Position = UDim2.fromOffset(50, 0)
+		self.blueCat.Size = UDim2.fromOffset(300, 340)
+		self.redCat.Position = UDim2.fromOffset(370, 0)
+		self.redCat.Size = UDim2.fromOffset(300, 340)
 
-		self.buttonsBox.Position = UDim2.fromOffset(140, 780)
-		self.buttonsBox.Size = UDim2.fromOffset(440, 420)
+		self.buttonsBox.Position = UDim2.fromOffset(140, 770)
+		self.buttonsBox.Size = UDim2.fromOffset(440, 400)
 		self.playButton.Position = UDim2.fromOffset(0, 0)
-		self.playButton.Size = UDim2.fromOffset(440, 96)
-		self.settingsButton.Position = UDim2.fromOffset(0, 124)
-		self.settingsButton.Size = UDim2.fromOffset(440, 96)
-		self.profileButton.Position = UDim2.fromOffset(0, 248)
-		self.profileButton.Size = UDim2.fromOffset(440, 96)
-		for _, b in ipairs({ self.playButton, self.settingsButton, self.profileButton }) do
-			local lbl = b:FindFirstChild("Label")
-			if lbl then
-				lbl.TextSize = 48
-			end
-		end
+		self.playButton.Size = UDim2.fromOffset(440, 116)
+		self.settingsButton.Position = UDim2.fromOffset(0, 136)
+		self.settingsButton.Size = UDim2.fromOffset(440, 92)
+		self.profileButton.Position = UDim2.fromOffset(0, 244)
+		self.profileButton.Size = UDim2.fromOffset(440, 92)
+		setButtonFont(self.playButton, 54)
+		setButtonFont(self.settingsButton, 46)
+		setButtonFont(self.profileButton, 46)
 
 		local panelScale = math.min(vw / 620, vh / 520)
 		self.panelFrame.Size = UDim2.fromOffset(560, 430)
@@ -635,35 +750,35 @@ function MenuGui:relayout()
 		self.rootScale.Scale = scale
 		self.root.Position = UDim2.new(0.5, 0, 0.5, topInset * 0.5)
 
-		self.logoBox.Size = UDim2.fromOffset(560, 300)
-		self.logoBox.Position = UDim2.fromOffset(64, 44)
-		self.catsBox.Position = UDim2.fromOffset(86, 344)
-		self.catsBox.Size = UDim2.fromOffset(540, 340)
+		self.logoBox.Size = UDim2.fromOffset(600, 320)
+		self.logoBox.Position = UDim2.fromOffset(56, 26)
+		self.catsBox.Position = UDim2.fromOffset(70, 352)
+		self.catsBox.Size = UDim2.fromOffset(660, 360)
 		self.blueCat.Position = UDim2.fromOffset(0, 0)
-		self.blueCat.Size = UDim2.fromOffset(260, 330)
-		self.redCat.Position = UDim2.fromOffset(270, 0)
-		self.redCat.Size = UDim2.fromOffset(260, 330)
+		self.blueCat.Size = UDim2.fromOffset(310, 360)
+		self.redCat.Position = UDim2.fromOffset(300, 0)
+		self.redCat.Size = UDim2.fromOffset(310, 360)
 
-		self.buttonsBox.Position = UDim2.fromOffset(880, 196)
-		self.buttonsBox.Size = UDim2.fromOffset(350, 320)
+		self.buttonsBox.Position = UDim2.fromOffset(858, 168)
+		self.buttonsBox.Size = UDim2.fromOffset(370, 340)
 		self.playButton.Position = UDim2.fromOffset(0, 0)
-		self.playButton.Size = UDim2.fromOffset(350, 88)
-		self.settingsButton.Position = UDim2.fromOffset(0, 116)
-		self.settingsButton.Size = UDim2.fromOffset(350, 88)
-		self.profileButton.Position = UDim2.fromOffset(0, 232)
-		self.profileButton.Size = UDim2.fromOffset(350, 88)
-		for _, b in ipairs({ self.playButton, self.settingsButton, self.profileButton }) do
-			local lbl = b:FindFirstChild("Label")
-			if lbl then
-				lbl.TextSize = 44
-			end
-		end
+		self.playButton.Size = UDim2.fromOffset(370, 104)
+		self.settingsButton.Position = UDim2.fromOffset(0, 122)
+		self.settingsButton.Size = UDim2.fromOffset(370, 86)
+		self.profileButton.Position = UDim2.fromOffset(0, 224)
+		self.profileButton.Size = UDim2.fromOffset(370, 86)
+		setButtonFont(self.playButton, 52)
+		setButtonFont(self.settingsButton, 42)
+		setButtonFont(self.profileButton, 42)
+
 		local panelScale = math.min(vw / 620, vh / 520)
 		self.panelFrame.UIScale.Scale = math.clamp(panelScale, 0.55, 1.25)
 	end
 
-	-- Version label in the bottom-right corner (safe-area aware).
-	self.version.Position = UDim2.new(1, -14, 1, -10)
+	-- Tagline paws flank the text (portrait uses the same logo box offsets).
+	self.tagPawL.Position = UDim2.fromOffset(28, 272)
+	self.tagPawR.Position = UDim2.fromOffset(542, 272)
+
 end
 
 function MenuGui:show()

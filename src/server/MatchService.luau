@@ -101,6 +101,7 @@ function MatchService.new(shared: Instance)
 		QueueLeave = ensureRemote(remotesFolder, "QueueLeave"),
 		LeaveMatch = ensureRemote(remotesFolder, "LeaveMatch"),
 		LeaveHall = ensureRemote(remotesFolder, "LeaveHall"),
+		Replay = ensureRemote(remotesFolder, "Replay"),
 		Ready = ensureRemote(remotesFolder, "Ready"),
 		-- server -> client
 		State = ensureRemote(remotesFolder, "State"),
@@ -658,6 +659,40 @@ function MatchService:start()
 		self:detachFromMatch(rec)
 		self:goLobby(rec, false)
 		self:sendState(rec)
+		self:sendStateToZone("lobby")
+	end)
+
+	-- Replay (spec §4 step 6): only valid while the result screen is showing
+	-- for a finished match. The player returns to the hall and re-enters the
+	-- SAME mode queue with an aged join time so bots backfill immediately; the
+	-- normal authoritative queue/match pipeline then starts the rematch.
+	self.remotes.Replay.OnServerEvent:Connect(function(player: Player)
+		local rec = self.recs[player.UserId]
+		local m = self.match
+		if not rec or not m or not rec.inMatch or not m.overAt then
+			return
+		end
+		local mode = m.mode
+		m.players[rec.id] = nil
+		rec.inMatch = false
+		rec.team = nil
+		rec.slot = nil
+		local entity = m.sim.entities[rec.id]
+		if entity and next(m.players) ~= nil then
+			self.botCounter += 1
+			m.sim:replaceEntity(rec.id, "RBOT_" .. tostring(self.botCounter), true, self:botDisplayName(self.botCounter))
+		end
+		self:goHall(rec)
+		local agedNow = os.clock() - self.Config.Matchmaking.BotFillDelaySeconds
+		local ok = self.mm:join(mode, rec.id, rec.name, agedNow)
+		if ok then
+			rec.queuedMode = mode
+		end
+		if next(m.players) == nil then
+			self.match = nil
+		end
+		self:sendState(rec)
+		self:sendStateToZone("hall")
 		self:sendStateToZone("lobby")
 	end)
 

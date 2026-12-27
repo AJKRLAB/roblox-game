@@ -29,26 +29,28 @@ local sign = BuildUtil.sign
 local StadiumBuilder = {}
 
 local C = {
-	grassA = Color3.fromRGB(88, 172, 98),
-	grassB = Color3.fromRGB(72, 156, 86),
-	apron = Color3.fromRGB(46, 110, 72),
-	line = Color3.fromRGB(252, 252, 246),
-	navy = Color3.fromRGB(12, 24, 54),
-	navyMid = Color3.fromRGB(22, 42, 90),
-	boardDark = Color3.fromRGB(16, 30, 66),
+	-- Bright saturated reference pitch (Ref 3 / Ref 5 bottom-right).
+	grassA = Color3.fromRGB(126, 214, 82),
+	grassB = Color3.fromRGB(94, 190, 68),
+	apron = Color3.fromRGB(78, 172, 72),
+	line = Color3.fromRGB(252, 255, 246),
+	navy = Color3.fromRGB(20, 44, 96),
+	navyMid = Color3.fromRGB(34, 74, 150),
+	boardDark = Color3.fromRGB(22, 58, 140),
 	blue = Color3.fromRGB(52, 122, 250),
-	blueLight = Color3.fromRGB(110, 180, 255),
-	red = Color3.fromRGB(240, 72, 70),
-	redLight = Color3.fromRGB(255, 140, 130),
+	blueLight = Color3.fromRGB(116, 190, 255),
+	red = Color3.fromRGB(244, 78, 74),
+	redLight = Color3.fromRGB(255, 150, 138),
 	gold = Color3.fromRGB(255, 201, 64),
 	white = Color3.fromRGB(255, 252, 243),
 	netWhite = Color3.fromRGB(248, 250, 255),
 	netDark = Color3.fromRGB(28, 44, 92),
-	standA = Color3.fromRGB(30, 48, 92),
-	standB = Color3.fromRGB(24, 38, 76),
-	standC = Color3.fromRGB(40, 62, 116),
-	steel = Color3.fromRGB(70, 84, 112),
-	steelDark = Color3.fromRGB(44, 54, 78),
+	-- Light periwinkle stands like the reference stadium, not a dark bowl.
+	standA = Color3.fromRGB(78, 108, 186),
+	standB = Color3.fromRGB(62, 90, 164),
+	standC = Color3.fromRGB(104, 138, 212),
+	steel = Color3.fromRGB(110, 128, 168),
+	steelDark = Color3.fromRGB(64, 82, 122),
 	trunk = Color3.fromRGB(118, 78, 54),
 	leaf = Color3.fromRGB(74, 190, 72),
 	leafLight = Color3.fromRGB(116, 218, 104),
@@ -347,19 +349,19 @@ local function buildPitch(f: Folder, cfg: any, origin: Vector3)
 		end
 		-- Back wall of the stand + big banner.
 		local backZ = sz * (tierStart + tierCount * tierDepth + 1.2)
-		local wallH = 10.5
-		block(stands, "StandBackWall", Vector3.new(standHalfX * 2 + 6, wallH, 1.6), origin + Vector3.new(0, wallH * 0.5, backZ), C.navy, nil, 0, true)
+		local wallH = 8.6
+		block(stands, "StandBackWall", Vector3.new(standHalfX * 2 + 6, wallH, 1.6), origin + Vector3.new(0, wallH * 0.5, backZ), C.navyMid, nil, 0, true)
 		block(stands, "StandBackGlow", Vector3.new(standHalfX * 2 + 6, 0.35, 0.4), origin + Vector3.new(0, wallH - 0.4, backZ - sz * 0.9), if sz < 0 then C.blueLight else C.redLight, Enum.Material.Neon)
 		for i = -1, 1 do
 			local face = if sz < 0 then Enum.NormalId.Back else Enum.NormalId.Front
 			local text = if i == 0 then "BALL HUNT STADIUM" elseif i < 0 then "MEOW CUP" else "RUGBY RUSH"
 			local textCol = if i == 0 then C.gold else C.white
-			local bgCol = if sz < 0 then C.navyMid else Color3.fromRGB(88, 26, 34)
+			local bgCol = if sz < 0 then C.boardDark else Color3.fromRGB(150, 40, 46)
 			local s = sign(
 				stands,
 				"StandBanner",
-				Vector3.new(34, 4.2, 0.4),
-				origin + Vector3.new(i * 44, 7.6, backZ - sz * 0.95),
+				Vector3.new(34, 3.4, 0.4),
+				origin + Vector3.new(i * 44, 6.2, backZ - sz * 0.95),
 				face,
 				text,
 				textCol,
@@ -422,9 +424,22 @@ local function buildPitch(f: Folder, cfg: any, origin: Vector3)
 	}
 	for _, t in ipairs(treeSpots) do
 		if t[3] == "cherry" then
-			cherryTree(t[1], t[2], 1.1)
+			cherryTree(t[1], t[2], 1.25)
 		else
-			greenTree(t[1], t[2], 1.1)
+			greenTree(t[1], t[2], 1.25)
+		end
+	end
+	-- Cherry-blossom backdrop behind each end board (Ref 3 / Ref 5): pink
+	-- canopies rise above the goal boards so every camera angle has blossoms.
+	for _, side in ipairs({ -1, 1 }) do
+		local rowX = side * (bx + 13)
+		local offsets = { { -38, "cherry" }, { -19, "green" }, { 0, "cherry" }, { 19, "cherry" }, { 38, "cherry" } }
+		for _, o in ipairs(offsets) do
+			if o[2] == "green" then
+				greenTree(rowX, o[1], 1.45)
+			else
+				cherryTree(rowX, o[1], 1.45)
+			end
 		end
 	end
 	-- Bushes along the outside of the end boards + flower beds.
@@ -442,6 +457,33 @@ local function buildPitch(f: Folder, cfg: any, origin: Vector3)
 				ball(decor, "Flower", 0.62, origin + Vector3.new(bxp + side * 2.2, 0.86, fz), col, Enum.Material.Neon)
 			end
 		end
+	end
+	-- White fence segments outside the corners.
+	for _, sx in ipairs({ -1, 1 }) do
+		for i = 0, 5 do
+			block(decor, "FencePost", Vector3.new(0.5, 1.7, 0.5), origin + Vector3.new(sx * (bx + 9), 0.85, -40 + i * 16), C.wood)
+		end
+		block(decor, "FenceRail", Vector3.new(0.3, 0.28, 82), origin + Vector3.new(sx * (bx + 9), 1.15, 0), C.wood)
+	end
+	-- Low wooden picket fence around the whole apron (Ref 3 / Ref 6).
+	local fenceX = halfL + a.FenceOffsetX + 0.4
+	local fenceZ = halfW + a.FenceOffsetZ + 0.4
+	for _, sz in ipairs({ -1, 1 }) do
+		for i = -20, 20 do
+			local px = i * (fenceX / 20)
+			local post = block(decor, "PicketPost", Vector3.new(0.55, 2.0, 0.55), origin + Vector3.new(px, 1.0, sz * fenceZ), Color3.fromRGB(226, 170, 108), nil, 0, false)
+			post.CastShadow = false
+		end
+		block(decor, "PicketRailTop", Vector3.new(fenceX * 2, 0.26, 0.22), origin + Vector3.new(0, 1.55, sz * fenceZ), Color3.fromRGB(244, 196, 132))
+		block(decor, "PicketRailLow", Vector3.new(fenceX * 2, 0.26, 0.22), origin + Vector3.new(0, 0.8, sz * fenceZ), Color3.fromRGB(226, 170, 108))
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for i = -12, 12 do
+			local pz = i * (fenceZ / 12)
+			block(decor, "PicketPost", Vector3.new(0.55, 2.0, 0.55), origin + Vector3.new(sx * fenceX, 1.0, pz), Color3.fromRGB(226, 170, 108))
+		end
+		block(decor, "PicketRailTop", Vector3.new(0.22, 0.26, fenceZ * 2), origin + Vector3.new(sx * fenceX, 1.55, 0), Color3.fromRGB(244, 196, 132))
+		block(decor, "PicketRailLow", Vector3.new(0.22, 0.26, fenceZ * 2), origin + Vector3.new(sx * fenceX, 0.8, 0), Color3.fromRGB(226, 170, 108))
 	end
 	-- White fence segments outside the corners.
 	for _, sx in ipairs({ -1, 1 }) do

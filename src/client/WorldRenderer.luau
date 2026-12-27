@@ -131,9 +131,14 @@ function WorldRenderer:clearAll()
 	self.zone = "none"
 end
 
--- Glowing cyan protected circle around the centre ball during KickoffReset
--- (Master Specification §15). Client-side visual only: the server freezes the
+-- Glowing cyan protected zone around the centre ball during KickoffReset
+-- (Reference preview, spec section 15). Visual only: the server freezes the
 -- players and blocks the ball, so this never decides gameplay.
+-- Built from lightweight non-colliding parts: a real gap-free neon ring
+-- (segmented blocks), a soft centre pad and a ForceField dome (upper
+-- hemisphere) so it reads as a circular energy shield instead of a flat quad.
+local SHIELD_SEGMENTS = 28
+
 function WorldRenderer:_ensureShield()
 	if self.shield then
 		return self.shield
@@ -142,7 +147,7 @@ function WorldRenderer:_ensureShield()
 	local folder = Instance.new("Folder")
 	folder.Name = "BallHuntGoalShield"
 	folder.Parent = workspace
-	local function make(name: string, yLift: number, color: Color3, material: Enum.Material)
+	local function make(name: string, shape: Enum.PartType, color: Color3, material: Enum.Material)
 		local p = Instance.new("Part")
 		p.Name = name
 		p.Anchored = true
@@ -150,21 +155,26 @@ function WorldRenderer:_ensureShield()
 		p.CanQuery = false
 		p.CanTouch = false
 		p.CastShadow = false
+		p.Shape = shape
 		p.Material = material
 		p.Color = color
 		p.Transparency = 1
 		p.TopSurface = Enum.SurfaceType.Smooth
 		p.BottomSurface = Enum.SurfaceType.Smooth
-		-- Cylinder axis is X; rotate it so the disc lies flat (axis -> Y).
-		p.CFrame = CFrame.new(origin.x, origin.y + yLift, origin.z) * CFrame.Angles(0, 0, math.rad(90))
+		p.CFrame = CFrame.new(origin.x, origin.y, origin.z)
 		p.Parent = folder
 		return p
 	end
+	local segs = {}
+	for i = 1, SHIELD_SEGMENTS do
+		segs[i] = make("RingSegment", Enum.PartType.Block, Color3.fromRGB(118, 238, 255), Enum.Material.Neon)
+	end
 	local shield = {
 		folder = folder,
-		ring = make("Ring", 0.18, Color3.fromRGB(82, 228, 255), Enum.Material.Neon),
-		inner = make("InnerGlow", 0.08, Color3.fromRGB(150, 240, 255), Enum.Material.Neon),
-		wall = make("Wall", 1.7, Color3.fromRGB(82, 228, 255), Enum.Material.ForceField),
+		segs = segs,
+		ring = segs[1],
+		pad = make("CentrePad", Enum.PartType.Cylinder, Color3.fromRGB(150, 242, 255), Enum.Material.Neon),
+		wall = make("Dome", Enum.PartType.Ball, Color3.fromRGB(96, 222, 255), Enum.Material.ForceField),
 	}
 	self.shield = shield
 	return shield
@@ -178,22 +188,39 @@ function WorldRenderer:updateGoalShield(active: boolean, radius: number?)
 	local shield = self:_ensureShield()
 	self.shieldActive = active == true
 	if not active then
-		shield.ring.Transparency = 1
-		shield.inner.Transparency = 1
+		for _, seg in ipairs(shield.segs) do
+			seg.Transparency = 1
+		end
+		shield.pad.Transparency = 1
 		shield.wall.Transparency = 1
 		return
 	end
+	local origin = Config.Arena.Origin
 	local r = math.max(2, radius or Config.Match.KickoffProtectRadius)
 	local d = r * 2
-	-- Size.X is the cylinder length (its Y axis after the rotation).
-	shield.ring.Size = Vector3.new(0.35, d, d)
-	shield.inner.Size = Vector3.new(0.1, d - 0.7, d - 0.7)
-	shield.wall.Size = Vector3.new(3.2, d, d)
-	shield.inner.Transparency = 0.78
-	-- Soft padlock edge look: a thin outer ring stays crisp while the inner
-	-- glow and the ForceField wall pulse lightly in render().
-	shield.ring.Transparency = 0.1
-	shield.wall.Transparency = 0.88
+	-- Ring of short blocks laid tangentially around the circle (gap-free).
+	local segLen = (2 * math.pi * r / SHIELD_SEGMENTS) * 1.14
+	local segThick = math.clamp(r * 0.085, 0.3, 0.8)
+	local segH = math.clamp(r * 0.055, 0.16, 0.42)
+	for i, seg in ipairs(shield.segs) do
+		local theta = (i - 1) / SHIELD_SEGMENTS * 2 * math.pi
+		local cx = origin.x + math.cos(theta) * r
+		local cz = origin.z + math.sin(theta) * r
+		local pos = Vector3.new(cx, origin.y + 0.22, cz)
+		local tangent = Vector3.new(-math.sin(theta), 0, math.cos(theta))
+		seg.Size = Vector3.new(segThick, segH, segLen)
+		seg.CFrame = CFrame.lookAt(pos, pos + tangent)
+		seg.Transparency = 0.04
+	end
+	-- Soft glowing centre pad under the ball (flat cylinder).
+	shield.pad.Size = Vector3.new(0.1, d * 0.44, d * 0.44)
+	shield.pad.CFrame = CFrame.new(origin.x, origin.y + 0.07, origin.z) * CFrame.Angles(0, 0, math.rad(90))
+	shield.pad.Transparency = 0.55
+	-- Translucent ForceField dome: a sphere centred on the ground shows only
+	-- its upper hemisphere above the pitch.
+	shield.wall.Size = Vector3.new(d, d * 0.96, d)
+	shield.wall.CFrame = CFrame.new(origin.x, origin.y + 0.02, origin.z)
+	shield.wall.Transparency = 0.86
 end
 
 function WorldRenderer:setZone(zone: string)
@@ -470,8 +497,8 @@ function WorldRenderer:render(camCFrame: CFrame, dt: number)
 
 	if self.zone == "match" and self.shieldActive and self.shield then
 		local pulse = 0.5 + 0.5 * math.sin(os.clock() * 5.5)
-		self.shield.ring.Transparency = 0.04 + 0.14 * pulse
-		self.shield.wall.Transparency = 0.84 + 0.08 * pulse
+		self.shield.pad.Transparency = 0.5 + 0.14 * pulse
+		self.shield.wall.Transparency = 0.82 + 0.08 * pulse
 	end
 
 	if self.zone == "match" and self.ballEntity then

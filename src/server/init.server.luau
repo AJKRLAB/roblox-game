@@ -10,14 +10,16 @@ local Lighting = game:GetService("Lighting")
 Players.CharacterAutoLoads = false
 
 pcall(function()
-	Lighting.ClockTime = 14.3
-	Lighting.Brightness = 2.4
-	Lighting.Ambient = Color3.fromRGB(132, 142, 158)
-	Lighting.OutdoorAmbient = Color3.fromRGB(148, 158, 174)
-	Lighting.GeographicLatitude = 35
-	Lighting.ShadowSoftness = 0.35
-	Lighting.EnvironmentDiffuseScale = 0.45
-	Lighting.EnvironmentSpecularScale = 0.5
+	-- Bright midday look of the reference images: blue sky, vivid greens.
+	Lighting.ClockTime = 13.8
+	Lighting.Brightness = 2.85
+	Lighting.Ambient = Color3.fromRGB(152, 164, 184)
+	Lighting.OutdoorAmbient = Color3.fromRGB(188, 200, 220)
+	Lighting.GeographicLatitude = 20
+	Lighting.ShadowSoftness = 0.3
+	Lighting.EnvironmentDiffuseScale = 0.62
+	Lighting.EnvironmentSpecularScale = 0.4
+	Lighting.ExposureCompensation = 0.2
 end)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

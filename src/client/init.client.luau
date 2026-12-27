@@ -16,9 +16,20 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local StarterGui = game:GetService("StarterGui")
 
 local player = Players.LocalPlayer
 local selfId = tostring(player.UserId)
+
+-- The arena HUD and menus follow the references: no Roblox leaderboard list or
+-- backpack drawer over the top-right corner (the goal toast lives there).
+local function hideDefaultCoreGui()
+	pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	end)
+end
+hideDefaultCoreGui()
 
 -- Last-resort diagnostics: if the client cannot finish starting, say so on
 -- screen instead of leaving the player frozen on the default camera.
@@ -91,10 +102,10 @@ if not camera then
 end
 camera.CameraType = Enum.CameraType.Scriptable
 -- Point the scriptable camera at the planned menu framing immediately, so even
--- if something below stalls, the player never looks at empty cyan sky.
+-- if something below stalls, the player never looks at empty sky.
 pcall(function()
 	camera.FieldOfView = 60
-	camera.CFrame = CFrame.lookAt(Vector3.new(0, 12, 34), Vector3.new(0, 6, -12))
+	camera.CFrame = CFrame.lookAt(Vector3.new(0, 21, 1662), Vector3.new(0, 5, 1590))
 end)
 
 local Shared = ReplicatedStorage:WaitForChild("BallHunt", 20)
@@ -131,6 +142,7 @@ local RemoteQueueJoin = remote("QueueJoin")
 local RemoteQueueLeave = remote("QueueLeave")
 local RemoteLeaveMatch = remote("LeaveMatch")
 local RemoteLeaveHall = remote("LeaveHall")
+local RemoteReplay = remote("Replay")
 local RemoteReady = remote("Ready")
 local RemoteState = remote("State")
 local RemoteStateSync = remote("StateSync")
@@ -146,6 +158,7 @@ if
 		and RemoteQueueLeave
 		and RemoteLeaveMatch
 		and RemoteLeaveHall
+		and RemoteReplay
 		and RemoteReady
 		and RemoteState
 		and RemoteStateSync
@@ -209,7 +222,68 @@ local actionCallbacks = {
 	onLeaveMatch = function()
 		RemoteLeaveMatch:FireServer()
 	end,
+	onReplay = function()
+		if zone == "match" then
+			RemoteReplay:FireServer()
+		end
+	end,
 }
+
+-- Loading feedback: a lightweight navy screen shown until the first State
+-- payload arrives (or the boot-error label replaces it). Prevents a blank
+-- view while the server remotes/state are still starting up.
+local loadingGui = Instance.new("ScreenGui")
+loadingGui.Name = "BallHuntLoading"
+loadingGui.IgnoreGuiInset = true
+loadingGui.ResetOnSpawn = false
+loadingGui.DisplayOrder = 60
+do
+	local bg = Instance.new("Frame")
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.BorderSizePixel = 0
+	bg.BackgroundColor3 = Color3.fromRGB(18, 52, 148)
+	bg.Parent = loadingGui
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(54, 128, 250)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(22, 62, 168)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 24, 74)),
+	})
+	grad.Parent = bg
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.AnchorPoint = Vector2.new(0.5, 0.5)
+	title.Position = UDim2.fromScale(0.5, 0.44)
+	title.Size = UDim2.fromScale(0.8, 0.2)
+	title.Font = Enum.Font.FredokaOne
+	title.Text = "BALL HUNT"
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromRGB(255, 208, 64)
+	title.TextStrokeColor3 = Color3.fromRGB(8, 18, 48)
+	title.TextStrokeTransparency = 0
+	title.Parent = bg
+	local sub = Instance.new("TextLabel")
+	sub.Name = "Dots"
+	sub.BackgroundTransparency = 1
+	sub.AnchorPoint = Vector2.new(0.5, 0.5)
+	sub.Position = UDim2.fromScale(0.5, 0.60)
+	sub.Size = UDim2.fromScale(0.5, 0.06)
+	sub.Font = Enum.Font.GothamBold
+	sub.Text = "Loading"
+	sub.TextScaled = true
+	sub.TextColor3 = Color3.fromRGB(255, 252, 243)
+	sub.Parent = bg
+	task.spawn(function()
+		local dots = 0
+		while loadingGui.Enabled and loadingGui.Parent do
+			dots = (dots % 3) + 1
+			sub.Text = "Loading" .. string.rep(".", dots)
+			task.wait(0.35)
+		end
+	end)
+end
+loadingGui.Parent = player:WaitForChild("PlayerGui")
 
 local hud = Hud.new(actionCallbacks)
 effects = Effects.new(Config, Theme, selfId)
@@ -317,6 +391,10 @@ RemoteState.OnClientEvent:Connect(function(payload: any)
 	if type(payload) ~= "table" then
 		return
 	end
+	if loadingGui then
+		loadingGui.Enabled = false
+	end
+	hideDefaultCoreGui()
 	local phase = payload.phase or "menu"
 	enterPhase(phase, payload)
 
@@ -343,11 +421,19 @@ RemoteState.OnClientEvent:Connect(function(payload: any)
 		end
 		world:applyLobbyState(phase, payload, selfId)
 		world:setLocalPosition(predX, predZ, predFx, predFz, false)
+		if phase == "lobby" then
+			local n = 1
+			if type(payload.players) == "table" then
+				n += #payload.players
+			end
+			hud:setLobbyCount(n)
+		end
 	end
 
 	if phase == "hall" then
+		-- Hall queue state lives on the mode cards; the HUD queue card stays off.
 		modeGui:setState(payload.queues, payload.queuedMode)
-		hud:setQueue(payload.queuedMode, payload.queues)
+		hud:setQueue(nil, nil)
 	elseif phase == "lobby" or phase == "menu" then
 		hud:setQueue(nil, nil)
 	elseif phase == "match" then

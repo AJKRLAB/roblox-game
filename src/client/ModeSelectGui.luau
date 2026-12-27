@@ -1,9 +1,11 @@
 --!strict
--- BALL HUNT — Matchmaking Hall mode selection overlay (Reference B style).
--- Shown while the local player is inside the neon hall. One card per exact
--- mode (1v1 .. 5v5) showing live queue counts and status, with JOIN / LEAVE
--- QUEUE and a BACK TO PLAZA button. Queue data comes straight from the server
--- State payload (`queues[1..5]` from Matchmaking.getAllInfo).
+-- BALL HUNT — Matchmaking Hall mode selection overlay (Reference 5 bottom-left).
+-- Shown while the local player is inside the navy neon hall. A centered navy
+-- header panel ("Select Match Mode" + gold trophy), five tall blue-framed mode
+-- cards (1 vs 1 .. 5 vs 5) showing cat faces, live queue counts and status,
+-- a JOIN / LEAVE QUEUE button on each, and a red Back button below the cards.
+-- Queue data comes straight from the server State payload (`queues[1..5]` from
+-- Matchmaking.getAllInfo).
 --
 -- Responsive: landscape (1280x720 design canvas) = row of 5 cards;
 -- portrait (720x1280 design canvas) = vertical list of 5 rows. The canvas is
@@ -20,25 +22,28 @@ local SpriteFactory = require(script.Parent.SpriteKit.SpriteFactory)
 local ModeSelectGui = {}
 ModeSelectGui.__index = ModeSelectGui
 
-local NAVY = Color3.fromRGB(10, 20, 46)
-local NAVY_CARD = Color3.fromRGB(16, 32, 70)
-local NAVY_CARD_ACTIVE = Color3.fromRGB(24, 48, 100)
+local NAVY = Color3.fromRGB(10, 20, 48)
+local NAVY_PANEL = Color3.fromRGB(13, 30, 78)
+local NAVY_PANEL_DARK = Color3.fromRGB(8, 18, 52)
+local CARD_TOP = Color3.fromRGB(34, 72, 158)
+local CARD_BOTTOM = Color3.fromRGB(14, 30, 82)
 local WHITE = Color3.fromRGB(255, 252, 243)
 local CREAM = Color3.fromRGB(255, 240, 208)
 local GOLD = Color3.fromRGB(255, 201, 64)
 local CYAN = Color3.fromRGB(82, 228, 255)
-local BLUE = Color3.fromRGB(38, 108, 240)
-local BLUE_LIGHT = Color3.fromRGB(84, 160, 255)
-local RED = Color3.fromRGB(222, 62, 68)
-local DIM_TEXT = Color3.fromRGB(196, 210, 238)
+local BLUE = Color3.fromRGB(40, 104, 244)
+local BLUE_LIGHT = Color3.fromRGB(96, 168, 255)
+local RED = Color3.fromRGB(226, 58, 62)
+local DIM_TEXT = Color3.fromRGB(190, 208, 240)
 local DISABLED = Color3.fromRGB(72, 86, 122)
+local NEON_FRAME = Color3.fromRGB(82, 158, 255)
 
 local MODE_STYLE = {
-	{ mode = 1, title = "1v1", sub = "DUEL", color = Color3.fromRGB(70, 225, 255) },
-	{ mode = 2, title = "2v2", sub = "DOUBLE UP", color = Color3.fromRGB(96, 156, 255) },
-	{ mode = 3, title = "3v3", sub = "TRIPLE THREAT", color = Color3.fromRGB(255, 124, 212) },
-	{ mode = 4, title = "4v4", sub = "QUAD SQUAD", color = Color3.fromRGB(255, 204, 76) },
-	{ mode = 5, title = "5v5", sub = "FULL HOUSE", color = Color3.fromRGB(154, 240, 96) },
+	{ mode = 1, title = "1 vs 1", sub = "DUEL", color = Color3.fromRGB(70, 225, 255) },
+	{ mode = 2, title = "2 vs 2", sub = "DOUBLE UP", color = Color3.fromRGB(96, 156, 255) },
+	{ mode = 3, title = "3 vs 3", sub = "TRIPLE THREAT", color = Color3.fromRGB(255, 124, 212) },
+	{ mode = 4, title = "4 vs 4", sub = "QUAD SQUAD", color = Color3.fromRGB(255, 204, 76) },
+	{ mode = 5, title = "5 vs 5", sub = "FULL HOUSE", color = Color3.fromRGB(154, 240, 96) },
 }
 
 local function new(className: string, props: { [string]: any }, parent: Instance?): any
@@ -113,75 +118,131 @@ function ModeSelectGui.new(callbacks: { [string]: any }?)
 	}, self.gui)
 	self.rootScale = new("UIScale", { Scale = 1 }, self.root)
 
-	-- Soft top/bottom gradient wash keeps text readable over the 3D hall.
-	local wash = new("Frame", {
-		Name = "Wash",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(6, 12, 34),
-		BackgroundTransparency = 0.0,
+	-- -------------------------------------------------------- header panel ----
+	self.header = new("Frame", {
+		Name = "Header",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 60),
+		Size = UDim2.fromOffset(520, 78),
+		BackgroundColor3 = NAVY_PANEL,
 		BorderSizePixel = 0,
-		ZIndex = -2,
-	}, self.gui)
-	wash.Visible = false
+		ZIndex = 3,
+	}, self.root)
+	new("UICorner", { CornerRadius = UDim.new(0, 22) }, self.header)
+	addStroke(self.header, NEON_FRAME, 3.5)
+	new("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(24, 52, 124)),
+			ColorSequenceKeypoint.new(0.5, NAVY_PANEL),
+			ColorSequenceKeypoint.new(1, NAVY_PANEL_DARK),
+		}),
+		Rotation = 90,
+	}, self.header)
+	self.trophyIcon = SpriteFactory.newImageLabel({
+		kind = "icon",
+		key = "trophy",
+		name = "Trophy",
+		parent = self.header,
+		fallbackColor = GOLD,
+		fallbackText = "T",
+	})
+	self.trophyIcon.ScaleType = Enum.ScaleType.Fit
+	self.trophyIcon.AnchorPoint = Vector2.new(0, 0.5)
+	self.trophyIcon.Position = UDim2.new(0, 30, 0.5, 0)
+	self.trophyIcon.Size = UDim2.fromOffset(56, 56)
+	self.trophyIcon.ZIndex = 4
+	self.title = new("TextLabel", {
+		Name = "Title",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 102, 0.5, 0),
+		Size = UDim2.new(1, -126, 1, 0),
+		Font = Theme.Fonts.Display,
+		Text = "Select Match Mode",
+		TextColor3 = WHITE,
+		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 4,
+	}, self.header)
+	addStroke(self.title, NAVY, 3)
+	self.trophyShine = new("Frame", {
+		Name = "HeaderShine",
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.88,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 4),
+		Size = UDim2.new(1, -28, 0, 14),
+		ZIndex = 4,
+	}, self.header)
+	new("UICorner", { CornerRadius = UDim.new(1, 0) }, self.trophyShine)
 
-	-- ------------------------------------------------------------- header ----
+	-- ----------------------------------------------------------- back button --
 	self.backButton = new("TextButton", {
 		Name = "BackToPlaza",
-		AnchorPoint = Vector2.new(0, 0),
-		Position = UDim2.fromOffset(24, 20),
-		Size = UDim2.fromOffset(230, 56),
-		BackgroundColor3 = NAVY_CARD,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 502),
+		Size = UDim2.fromOffset(224, 62),
+		BackgroundColor3 = RED,
 		AutoButtonColor = false,
-		Text = "BACK TO PLAZA",
-		Font = Theme.Fonts.Bold,
-		TextColor3 = CREAM,
-		TextScaled = true,
+		Text = "",
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, self.root)
 	new("UICorner", { CornerRadius = UDim.new(0, 20) }, self.backButton)
-	addStroke(self.backButton, CYAN, 2.5, 0.15)
-	local backPad = new("UIPadding", {
-		PaddingTop = UDim.new(0, 12),
-		PaddingBottom = UDim.new(0, 12),
-		PaddingLeft = UDim.new(0, 18),
-		PaddingRight = UDim.new(0, 18),
+	addStroke(self.backButton, Color3.fromRGB(104, 16, 22), 4)
+	new("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 110, 104)),
+			ColorSequenceKeypoint.new(0.45, Color3.fromRGB(232, 62, 64)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(168, 28, 36)),
+		}),
+		Rotation = 90,
 	}, self.backButton)
-	backPad.Name = "Pad"
+	local backRim = new("Frame", {
+		Name = "Rim",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, -8, 1, -8),
+		ZIndex = 3,
+	}, self.backButton)
+	new("UICorner", { CornerRadius = UDim.new(0, 16) }, backRim)
+	addStroke(backRim, Color3.fromRGB(255, 255, 255), 2, 0.68)
+	self.backIcon = SpriteFactory.newImageLabel({
+		kind = "icon",
+		key = "back",
+		name = "BackIcon",
+		parent = self.backButton,
+		fallbackColor = WHITE,
+		fallbackText = "<",
+	})
+	self.backIcon.ScaleType = Enum.ScaleType.Fit
+	self.backIcon.AnchorPoint = Vector2.new(0, 0.5)
+	self.backIcon.Position = UDim2.new(0, 34, 0.5, 0)
+	self.backIcon.Size = UDim2.fromOffset(42, 42)
+	self.backIcon.ZIndex = 5
+	self.backLabel = new("TextLabel", {
+		Name = "Label",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 88, 0.5, 0),
+		Size = UDim2.new(1, -110, 1, 0),
+		Font = Theme.Fonts.Display,
+		Text = "Back",
+		TextColor3 = WHITE,
+		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 5,
+	}, self.backButton)
+	addStroke(self.backLabel, Color3.fromRGB(96, 14, 20), 3.5)
 	self.backButton.Activated:Connect(function()
 		if self.callbacks.onBack then
 			self.callbacks.onBack()
 		end
 	end)
 
-	self.title = new("TextLabel", {
-		Name = "Title",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 10),
-		Size = UDim2.fromOffset(620, 54),
-		BackgroundTransparency = 1,
-		Font = Theme.Fonts.Display,
-		Text = "MATCHMAKING HALL",
-		TextColor3 = CREAM,
-		TextScaled = true,
-		ZIndex = 3,
-	}, self.root)
-	addStroke(self.title, NAVY, 3.5)
-
-	self.subtitle = new("TextLabel", {
-		Name = "Subtitle",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 68),
-		Size = UDim2.fromOffset(760, 26),
-		BackgroundTransparency = 1,
-		Font = Theme.Fonts.Bold,
-		Text = "Pick a mode: 1v1 - 5v5. Empty slots fill with labelled [BOT] players after a short wait.",
-		TextColor3 = CYAN,
-		TextScaled = true,
-		ZIndex = 3,
-	}, self.root)
-
-	-- -------------------------------------------------------------- cards ----
+	-- ---------------------------------------------------------------- cards ----
 	for i, style in ipairs(MODE_STYLE) do
 		local card = self:_buildCard(i, style)
 		table.insert(self.cards, card)
@@ -197,71 +258,91 @@ end
 function ModeSelectGui:_buildCard(index: number, style: any): any
 	local card = {}
 	card.style = style
+	card.mode = style.mode
 
 	local frame = new("Frame", {
-		Name = "Card_" .. style.title,
-		BackgroundColor3 = NAVY_CARD,
-		BackgroundTransparency = 0.06,
+		Name = "Card_" .. style.mode .. "v" .. style.mode,
+		BackgroundColor3 = CARD_BOTTOM,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		Active = false,
+		ZIndex = 2,
 	}, self.root)
 	card.frame = frame
-	new("UICorner", { CornerRadius = UDim.new(0, 22) }, frame)
-	card.stroke = addStroke(frame, style.color, 3, 0.25)
+	new("UICorner", { CornerRadius = UDim.new(0, 20) }, frame)
+	card.stroke = addStroke(frame, NEON_FRAME, 3.5)
+	-- Deep-blue glass gradient (lighter at the top like the reference cards).
+	local grad = new("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, CARD_TOP),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(20, 44, 112)),
+			ColorSequenceKeypoint.new(1, CARD_BOTTOM),
+		}),
+		Rotation = 90,
+	}, frame)
+	card.grad = grad
+	-- Bright inner line for the neon-glass look.
+	local inner = new("Frame", {
+		Name = "InnerLine",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, -12, 1, -12),
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+	}, frame)
+	new("UICorner", { CornerRadius = UDim.new(0, 15) }, inner)
+	addStroke(inner, BLUE_LIGHT, 1.5, 0.72)
 
+	-- Small mode-colour accent bar at the top.
 	card.strip = new("Frame", {
 		Name = "Strip",
 		BackgroundColor3 = style.color,
 		BorderSizePixel = 0,
-		Position = UDim2.fromScale(0, 0),
-		Size = UDim2.new(1, 0, 0, 9),
+		Position = UDim2.fromOffset(44, 0),
+		Size = UDim2.new(1, -88, 0, 6),
+		ZIndex = 4,
 	}, frame)
+	new("UICorner", { CornerRadius = UDim.new(1, 0) }, card.strip)
 
 	card.title = new("TextLabel", {
 		Name = "ModeTitle",
 		BackgroundTransparency = 1,
 		Font = Theme.Fonts.Display,
 		Text = style.title,
-		TextColor3 = style.color,
+		TextColor3 = WHITE,
 		TextScaled = true,
+		ZIndex = 4,
 	}, frame)
-	addStroke(card.title, Color3.fromRGB(6, 14, 40), 3)
+	addStroke(card.title, Color3.fromRGB(8, 20, 60), 3.5)
 
 	card.sub = new("TextLabel", {
 		Name = "ModeSub",
 		BackgroundTransparency = 1,
 		Font = Theme.Fonts.Bold,
 		Text = style.sub,
-		TextColor3 = CREAM,
+		TextColor3 = style.color,
 		TextScaled = true,
+		ZIndex = 4,
 	}, frame)
 
-	card.blueFace = SpriteFactory.newImageLabel({
-		kind = "icon",
-		key = "cat_face_blue",
-		name = "BlueFace",
-		parent = frame,
-		fallbackColor = BLUE,
-	})
-	card.blueFace.ScaleType = Enum.ScaleType.Fit
-	card.redFace = SpriteFactory.newImageLabel({
-		kind = "icon",
-		key = "cat_face_red",
-		name = "RedFace",
-		parent = frame,
-		fallbackColor = Color3.fromRGB(232, 68, 62),
-	})
-	card.redFace.ScaleType = Enum.ScaleType.Fit
-
-	card.vs = new("TextLabel", {
-		Name = "Vs",
-		BackgroundTransparency = 1,
-		Font = Theme.Fonts.Display,
-		Text = "v",
-		TextColor3 = GOLD,
-		TextScaled = true,
-	}, frame)
+	-- Cat faces: one per player slot, blue side first then red side.
+	local slots = style.mode * 2
+	local blueCount = math.ceil(slots / 2)
+	card.faces = {}
+	for i = 1, slots do
+		local team = if i <= blueCount then "Blue" else "Red"
+		local face = SpriteFactory.newImageLabel({
+			kind = "icon",
+			key = if team == "Blue" then "cat_face_blue" else "cat_face_red",
+			name = "Face" .. i,
+			parent = frame,
+			fallbackColor = if team == "Blue" then Color3.fromRGB(40, 104, 244) else Color3.fromRGB(232, 68, 62),
+			fallbackText = if team == "Blue" then "B" else "R",
+		})
+		face.ScaleType = Enum.ScaleType.Fit
+		face.ZIndex = 4
+		card.faces[i] = face
+	end
 
 	card.count = new("TextLabel", {
 		Name = "Count",
@@ -270,19 +351,23 @@ function ModeSelectGui:_buildCard(index: number, style: any): any
 		Text = "0 / 2",
 		TextColor3 = WHITE,
 		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 4,
 	}, frame)
 	addStroke(card.count, Color3.fromRGB(6, 14, 40), 2.5)
 
 	card.status = new("TextLabel", {
 		Name = "Status",
 		BackgroundTransparency = 1,
-		Font = Theme.Fonts.Body,
+		Font = Theme.Fonts.Bold,
 		Text = "OPEN - be the first to join!",
 		TextColor3 = DIM_TEXT,
-		TextScaled = true,
+		TextScaled = false,
+		TextSize = 14,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextYAlignment = Enum.TextYAlignment.Center,
+		ZIndex = 4,
 	}, frame)
 
 	local btn = new("TextButton", {
@@ -294,15 +379,24 @@ function ModeSelectGui:_buildCard(index: number, style: any): any
 		Font = Theme.Fonts.Display,
 		TextColor3 = WHITE,
 		TextScaled = true,
+		ZIndex = 4,
 	}, frame)
 	card.button = btn
-	new("UICorner", { CornerRadius = UDim.new(0, 16) }, btn)
+	new("UICorner", { CornerRadius = UDim.new(0, 15) }, btn)
 	card.buttonStroke = addStroke(btn, Color3.fromRGB(8, 26, 84), 3)
+	card.buttonGrad = new("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, BLUE_LIGHT),
+			ColorSequenceKeypoint.new(0.45, BLUE),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 54, 170)),
+		}),
+		Rotation = 90,
+	}, btn)
 	local pad = new("UIPadding", {
 		PaddingTop = UDim.new(0, 6),
 		PaddingBottom = UDim.new(0, 6),
-		PaddingLeft = UDim.new(0, 10),
-		PaddingRight = UDim.new(0, 10),
+		PaddingLeft = UDim.new(0, 8),
+		PaddingRight = UDim.new(0, 8),
 	}, btn)
 	pad.Name = "Pad"
 	btn.Activated:Connect(function()
@@ -359,92 +453,162 @@ function ModeSelectGui:relayout()
 	self.root.Position = UDim2.fromOffset(leftInset + availW * 0.5, topInset + availH * 0.5)
 
 	if portrait then
-		-- Keep the header below the Roblox top bar (about 58 px on phones and
-		-- in Studio), so the top-bar buttons never cover the Back button or title.
-		self.backButton.Position = UDim2.fromOffset(24, 76)
-		self.backButton.Size = UDim2.fromOffset(230, 58)
-		self.title.Position = UDim2.fromOffset(360 - 320, 152)
-		self.title.Size = UDim2.fromOffset(640, 58)
-		self.subtitle.Position = UDim2.fromOffset(360 - 320, 214)
-		self.subtitle.Size = UDim2.fromOffset(640, 46)
-		self.subtitle.TextSize = 18
-		self.subtitle.TextWrapped = true
-		local cardW, cardH = 672, 178
+		-- Header below the top bar, then five stacked rows and the Back button.
+		self.header.Position = UDim2.new(0.5, 0, 0, 74)
+		self.header.Size = UDim2.fromOffset(620, 76)
+		self.trophyIcon.Position = UDim2.new(0, 34, 0.5, 0)
+		self.trophyIcon.Size = UDim2.fromOffset(52, 52)
+		self.title.Position = UDim2.new(0, 100, 0.5, 0)
+		self.title.Size = UDim2.new(1, -124, 1, 0)
+		local cardW, cardH = 672, 152
 		for i, card in ipairs(self.cards) do
-			local x, y = 24, 272 + (i - 1) * 190
-			card.frame.Position = UDim2.fromOffset(x, y)
+			card.frame.Position = UDim2.fromOffset(24, 166 + (i - 1) * (cardH + 12))
 			card.frame.Size = UDim2.fromOffset(cardW, cardH)
-			card.strip.Position = UDim2.fromScale(0, 0)
-			card.strip.Size = UDim2.new(0, 10, 1, 0)
-			card.title.Position = UDim2.fromOffset(26, 14)
-			card.title.Size = UDim2.fromOffset(170, 62)
+			card.strip.Position = UDim2.fromOffset(0, 0)
+			card.strip.Size = UDim2.new(0, 8, 1, 0)
+			card.title.Position = UDim2.fromOffset(26, 12)
+			card.title.Size = UDim2.fromOffset(150, 46)
 			card.title.TextXAlignment = Enum.TextXAlignment.Left
-			card.sub.Position = UDim2.fromOffset(28, 80)
-			card.sub.Size = UDim2.fromOffset(170, 22)
+			card.sub.Position = UDim2.fromOffset(26, 58)
+			card.sub.Size = UDim2.fromOffset(150, 18)
 			card.sub.TextXAlignment = Enum.TextXAlignment.Left
-			card.blueFace.Position = UDim2.fromOffset(212, 22)
-			card.blueFace.Size = UDim2.fromOffset(46, 46)
-			card.vs.Position = UDim2.fromOffset(258, 28)
-			card.vs.Size = UDim2.fromOffset(26, 32)
-			card.redFace.Position = UDim2.fromOffset(284, 22)
-			card.redFace.Size = UDim2.fromOffset(46, 46)
-			card.count.Position = UDim2.fromOffset(212, 74)
-			card.count.Size = UDim2.fromOffset(260, 30)
-			card.count.TextXAlignment = Enum.TextXAlignment.Left
-			card.status.Position = UDim2.fromOffset(212, 108)
-			card.status.Size = UDim2.fromOffset(264, 56)
+			-- Faces sit on the left under the title.
+			local n = #card.faces
+			local face = if n <= 3 then 44 else 36
+			local gap = 4
+			local total = n * face + (n - 1) * gap
+			local startX = 26
+			for j, f in ipairs(card.faces) do
+				f.AnchorPoint = Vector2.new(0, 0)
+				f.Position = UDim2.fromOffset(startX + (j - 1) * (face + gap), 92)
+				f.Size = UDim2.fromOffset(face, face)
+			end
+			card.count.AnchorPoint = Vector2.new(1, 0)
+			card.count.Position = UDim2.new(1, -26, 0, 10)
+			card.count.Size = UDim2.fromOffset(190, 30)
+			card.count.TextXAlignment = Enum.TextXAlignment.Right
+			card.status.AnchorPoint = Vector2.new(0, 0)
+			card.status.Position = UDim2.fromOffset(26 + math.min(total, 220) + 16, 14)
+			card.status.Size = UDim2.fromOffset(170, 64)
+			card.status.TextSize = 15
 			card.status.TextXAlignment = Enum.TextXAlignment.Left
 			card.button.AnchorPoint = Vector2.new(1, 0.5)
-			card.button.Position = UDim2.new(1, -22, 0.5, 0)
-			card.button.Size = UDim2.fromOffset(162, 64)
+			card.button.Position = UDim2.new(1, -22, 0.5, 14)
+			card.button.Size = UDim2.fromOffset(182, 62)
 		end
+		self.backButton.AnchorPoint = Vector2.new(0.5, 0)
+		self.backButton.Position = UDim2.new(0.5, 0, 0, 1048)
+		self.backButton.Size = UDim2.fromOffset(250, 66)
+		self.backIcon.Position = UDim2.new(0, 40, 0.5, 0)
+		self.backIcon.Size = UDim2.fromOffset(44, 44)
+		self.backLabel.Position = UDim2.new(0, 96, 0.5, 0)
+		self.backLabel.Size = UDim2.new(1, -118, 1, 0)
 	else
-		-- Landscape: the Roblox top-bar buttons sit in the top-left corner, so
-		-- the header row starts below them (y = 70) instead of at the very top.
-		self.backButton.Position = UDim2.fromOffset(24, 74)
-		self.backButton.Size = UDim2.fromOffset(220, 54)
-		self.title.Position = UDim2.fromOffset(640 - 300, 70)
-		self.title.Size = UDim2.fromOffset(600, 52)
-		self.subtitle.Position = UDim2.fromOffset(640 - 400, 128)
-		self.subtitle.Size = UDim2.fromOffset(800, 26)
-		self.subtitle.TextSize = 16
-		self.subtitle.TextWrapped = false
-		local cardW, cardH = 236, 282
+		-- Landscape: centered header panel, five tall cards, red Back below.
+		self.header.Position = UDim2.new(0.5, 0, 0, 42)
+		self.header.Size = UDim2.fromOffset(540, 76)
+		self.trophyIcon.Position = UDim2.new(0, 28, 0.5, 0)
+		self.trophyIcon.Size = UDim2.fromOffset(54, 54)
+		self.title.Position = UDim2.new(0, 96, 0.5, 0)
+		self.title.Size = UDim2.new(1, -120, 1, 0)
+		local cardW, cardH, gap = 208, 336, 22
+		local total = 5 * cardW + 4 * gap
+		local startX = (1280 - total) * 0.5
 		for i, card in ipairs(self.cards) do
-			local x, y = 20 + (i - 1) * 248, 410
-			card.frame.Position = UDim2.fromOffset(x, y)
+			card.frame.Position = UDim2.fromOffset(startX + (i - 1) * (cardW + gap), 138)
 			card.frame.Size = UDim2.fromOffset(cardW, cardH)
-			card.strip.Position = UDim2.fromScale(0, 0)
-			card.strip.Size = UDim2.new(1, 0, 0, 9)
-			card.title.Position = UDim2.fromOffset(0, 16)
-			card.title.Size = UDim2.fromOffset(cardW, 60)
+			card.strip.Position = UDim2.fromOffset(54, 0)
+			card.strip.Size = UDim2.new(1, -108, 0, 6)
+			card.title.Position = UDim2.fromOffset(8, 18)
+			card.title.Size = UDim2.fromOffset(cardW - 16, 52)
 			card.title.TextXAlignment = Enum.TextXAlignment.Center
-			card.sub.Position = UDim2.fromOffset(0, 78)
-			card.sub.Size = UDim2.fromOffset(cardW, 22)
+			card.sub.Position = UDim2.fromOffset(8, 70)
+			card.sub.Size = UDim2.fromOffset(cardW - 16, 18)
 			card.sub.TextXAlignment = Enum.TextXAlignment.Center
-			card.blueFace.Position = UDim2.fromOffset(34, 108)
-			card.blueFace.Size = UDim2.fromOffset(40, 40)
-			card.vs.Position = UDim2.fromOffset(cardW * 0.5 - 14, 114)
-			card.vs.Size = UDim2.fromOffset(28, 28)
-			card.redFace.Position = UDim2.fromOffset(cardW - 74, 108)
-			card.redFace.Size = UDim2.fromOffset(40, 40)
-			card.count.Position = UDim2.fromOffset(0, 152)
-			card.count.Size = UDim2.fromOffset(cardW, 30)
+			local n = #card.faces
+			local face = if n <= 2 then 54 elseif n == 3 then 46 elseif n == 4 then 40 else 34
+			local fgap = if n >= 5 then 2 else 6
+			local totalFaces = n * face + (n - 1) * fgap
+			local fx0 = (cardW - totalFaces) * 0.5
+			-- Blue faces cluster left, red faces cluster right (small gap between teams).
+			local blueN = math.ceil(n / 2)
+			for j, f in ipairs(card.faces) do
+				local col = if j <= blueN then j - 1 else j - 1
+				local x = fx0 + col * (face + fgap) + (if j > blueN then 4 else 0)
+				f.AnchorPoint = Vector2.new(0, 0)
+				f.Position = UDim2.fromOffset(x, 96)
+				f.Size = UDim2.fromOffset(face, face)
+			end
+			card.count.Position = UDim2.fromOffset(8, 156)
+			card.count.Size = UDim2.fromOffset(cardW - 16, 32)
 			card.count.TextXAlignment = Enum.TextXAlignment.Center
-			card.status.Position = UDim2.fromOffset(12, 186)
-			card.status.Size = UDim2.fromOffset(cardW - 24, 42)
+			card.status.AnchorPoint = Vector2.new(0, 0)
+			card.status.Position = UDim2.fromOffset(14, 194)
+			card.status.Size = UDim2.fromOffset(cardW - 28, 54)
+			card.status.TextSize = 14
 			card.status.TextXAlignment = Enum.TextXAlignment.Center
 			card.button.AnchorPoint = Vector2.new(0, 0)
-			card.button.Position = UDim2.fromOffset(14, cardH - 54)
-			card.button.Size = UDim2.fromOffset(cardW - 28, 40)
+			card.button.Position = UDim2.fromOffset(14, cardH - 68)
+			card.button.Size = UDim2.fromOffset(cardW - 28, 52)
 		end
+		self.backButton.AnchorPoint = Vector2.new(0.5, 0)
+		self.backButton.Position = UDim2.new(0.5, 0, 0, 502)
+		self.backButton.Size = UDim2.fromOffset(226, 62)
+		self.backIcon.Position = UDim2.new(0, 34, 0.5, 0)
+		self.backIcon.Size = UDim2.fromOffset(42, 42)
+		self.backLabel.Position = UDim2.new(0, 88, 0.5, 0)
+		self.backLabel.Size = UDim2.new(1, -110, 1, 0)
 	end
 
-	-- Font scaling is based on the design-space text box, so TextScaled labels
-	-- are already proportional. Keep per-card button text readable.
 	for _, card in ipairs(self.cards) do
-		card.status.TextSize = if portrait then 17 else 14
-		card.count.TextSize = if portrait then 28 else 26
+		card.count.TextSize = if portrait then 28 else 30
+	end
+	self:_refreshVisuals()
+end
+
+function ModeSelectGui:_refreshVisuals()
+	for _, card in ipairs(self.cards) do
+		local info = self.queues and self.queues[card.mode]
+		local queuedHere = self.queuedMode == card.mode
+		local otherQueued = self.queuedMode ~= nil and not queuedHere
+		card.disabled = otherQueued
+		card.button.Text = if queuedHere then "LEAVE QUEUE" elseif otherQueued then "IN ANOTHER QUEUE" else "JOIN QUEUE"
+		if queuedHere then
+			card.button.BackgroundColor3 = RED
+			card.buttonGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 116, 108)),
+				ColorSequenceKeypoint.new(0.45, Color3.fromRGB(232, 62, 64)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(160, 26, 34)),
+			})
+			card.buttonStroke.Color = Color3.fromRGB(96, 16, 22)
+			card.stroke.Color = GOLD
+			card.stroke.Transparency = 0
+			card.status.TextColor3 = GOLD
+			card.count.TextColor3 = GOLD
+		elseif otherQueued then
+			card.button.BackgroundColor3 = DISABLED
+			card.buttonGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(110, 124, 156)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(62, 74, 104)),
+			})
+			card.buttonStroke.Color = Color3.fromRGB(30, 40, 64)
+			card.stroke.Color = NEON_FRAME
+			card.stroke.Transparency = 0.6
+			card.status.TextColor3 = DIM_TEXT
+			card.count.TextColor3 = WHITE
+		else
+			card.button.BackgroundColor3 = BLUE
+			card.buttonGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, BLUE_LIGHT),
+				ColorSequenceKeypoint.new(0.45, BLUE),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 54, 170)),
+			})
+			card.buttonStroke.Color = Color3.fromRGB(8, 26, 84)
+			card.stroke.Color = NEON_FRAME
+			card.stroke.Transparency = 0.05
+			card.status.TextColor3 = if info and (info.status == "ready" or info.status == "stadium_busy") then GOLD else DIM_TEXT
+			card.count.TextColor3 = WHITE
+		end
 	end
 end
 
@@ -457,40 +621,12 @@ function ModeSelectGui:setState(queues: any, queuedMode: number?)
 	self.queues = queues or {}
 	self.queuedMode = queuedMode
 	for _, card in ipairs(self.cards) do
-		local mode = card.style.mode
-		local info = self.queues[mode]
+		local info = self.queues[card.mode]
 		local countText, statusText = queueTexts(info)
 		card.count.Text = countText
 		card.status.Text = statusText
-		local queuedHere = queuedMode == mode
-		local otherQueued = queuedMode ~= nil and not queuedHere
-		card.disabled = otherQueued
-		card.button.Text = if queuedHere then "LEAVE QUEUE" elseif otherQueued then "IN ANOTHER QUEUE" else "JOIN QUEUE"
-		if queuedHere then
-			card.button.BackgroundColor3 = RED
-			card.buttonStroke.Color = Color3.fromRGB(90, 16, 22)
-			card.stroke.Color = GOLD
-			card.stroke.Transparency = 0
-			card.frame.BackgroundColor3 = NAVY_CARD_ACTIVE
-			card.status.TextColor3 = GOLD
-		elseif otherQueued then
-			card.button.BackgroundColor3 = DISABLED
-			card.buttonStroke.Color = Color3.fromRGB(30, 40, 64)
-			card.stroke.Color = card.style.color
-			card.stroke.Transparency = 0.55
-			card.frame.BackgroundColor3 = NAVY_CARD
-			card.status.TextColor3 = DIM_TEXT
-		else
-			card.button.BackgroundColor3 = BLUE
-			card.buttonStroke.Color = Color3.fromRGB(8, 26, 84)
-			card.stroke.Color = card.style.color
-			card.stroke.Transparency = 0.25
-			card.frame.BackgroundColor3 = NAVY_CARD
-			card.status.TextColor3 = if info and (info.status == "ready" or info.status == "stadium_busy")
-				then GOLD
-				else DIM_TEXT
-		end
 	end
+	self:_refreshVisuals()
 end
 
 -- Called every frame (or at State rate) so the bot-fill countdown ticks down.
@@ -499,7 +635,7 @@ function ModeSelectGui:tick()
 		return
 	end
 	for _, card in ipairs(self.cards) do
-		local info = self.queues[card.style.mode]
+		local info = self.queues[card.mode]
 		if info and info.status == "waiting" and info.secondsToBotFill ~= nil then
 			card.status.Text = string.format(
 				"Waiting for players - bots fill in %ds as [BOT]",

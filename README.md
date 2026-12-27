@@ -2,7 +2,7 @@
 
 A cheerful Roblox party game: **Blue cats vs Red cats** play a rugby-style ball game — carry, pass, kick, steal, score in the opposing goal. Current build: 3D worlds (lobby plaza, neon Matchmaking Hall, green checker stadium) with original 2D pixel-art cats and ball sprites, five modes (1v1–5v5), server-authoritative gameplay, PC + mobile controls, and the Goal Celebration & Kickoff Reset (3 s protected centre restart).
 
-> **Status: Phase 3 — visual previews & design approval (next).** ≈79% implemented · ≈50% verified (2026-12-26 re-audit). The game logic is unit-tested (115/115 Lune checks) and the flow was seen in Studio Play Solo; the menu, lobby, hall, stadium, HUD and goal overlay still need the reference-fidelity rebuild, and multi-client / mobile-match / profiling / live-publish checks are not yet run. Full honest state: [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
+> **Status: Phase 3 — previews captured in `docs/previews/`, owner approval pending.** ≈86% implemented · ≈64% verified (2026-12-27 Session 3). 115/115 Lune checks, 502,890-byte build; Studio Play Solo on the new build verified menu → lobby → hall → 1v1 queue → match HUD → goal overlay → result → auto-return lobby. Still unverified: Replay/Back clicks, Settings/Profile, multi-client Local Server, mobile/Device, profiling, live publish. Full honest state: [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
 
 ## Start here
 
@@ -32,7 +32,7 @@ Source of truth for the target look & feature set: `BALL_HUNT_Master_Development
 | `tests/` | Lune runner `run.luau`, 10 specs, `helpers.luau` |
 | `tools/` | `art/gen_sprites.py`; binaries `tools/bin/rojo.exe`, `lune.exe` (gitignored) |
 | `scripts/` | `test.ps1`, `build.ps1`, `bootstrap-tools.ps1` |
-| `docs/` | `reference/` (earlier extracted reference images) and `media/` (Studio evidence screenshots) |
+| `docs/` | `previews/` (2026-12-27 Studio previews + approval record), `reference/updated_pdf/` (UPDATED PDF extracts + crops), `reference/` (earlier extracts) and `media/` (older Studio evidence) |
 | `viewer/` | Dev-only sprite viewer place (`viewer/default.project.json`) |
 | `backups/` | `.rbxlx` rollback copies (pre-goal-reset v0.2.0; pre-reference-upgrade studio-saved + source builds) |
 | `build/` | Generated place (`BALL_HUNT.rbxlx`, gitignored) |
@@ -41,7 +41,7 @@ Source of truth for the target look & feature set: `BALL_HUNT_Master_Development
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/test.ps1     # Lune: compile + 115 checks
-powershell -ExecutionPolicy Bypass -File scripts/build.ps1    # Rojo → build/BALL_HUNT.rbxlx (463,265 bytes from HEAD)
+powershell -ExecutionPolicy Bypass -File scripts/build.ps1    # Rojo → build/BALL_HUNT.rbxlx (502,890 bytes current tree)
 ```
 
 Open `build/BALL_HUNT.rbxlx` in Roblox Studio, Play (F5). PC: WASD/arrows move, Space Pass, E Kick, right-drag orbit camera. Walk onto the pad under the glowing PLAY portal to reach the hall; pick a mode card; 8 s later bots fill the queue and the match starts.
@@ -52,4 +52,4 @@ Open `build/BALL_HUNT.rbxlx` in Roblox Studio, Play (F5). PC: WASD/arrows move, 
 
 ## Status and limitations
 
-Nothing is claimed as tested until a test was actually run and recorded. Verified on 2026-12-26 evening: Lune 115/115, Rojo build from HEAD. Earlier Studio evidence: Play Solo flow + goal reset sequence, forced pixel fallback, phone-landscape lobby screenshot. **Not verified:** multi-client Local Server, touch/mobile match + portrait/tablet, performance profiling, live published place (owner publish required), audio audibility. Visual fidelity rebuild is pending Phase 3 approvals. Details: [`PROJECT_STATUS.md`](PROJECT_STATUS.md), [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
+Nothing is claimed as tested until a test was actually run and recorded. Verified 2026-12-27: Lune 115/115, Rojo build 502,890 B, syntax 27/27, Studio Play Solo single-client flow incl. goal overlay and result + auto-return lobby (2729 world instances, no game script errors). Earlier evidence: forced pixel fallback, phone-landscape lobby screenshot, goal-reset sequence. **Not verified:** Replay/Back clicks, Settings/Profile panels, multi-client Local Server, touch/mobile match + portrait/tablet, performance profiling, live published place (owner publish required), audio audibility. Remaining visual refinements: hall backdrop architecture, stadium perimeter detail, HUNT logo tone, carrier trails. Details: [`PROJECT_STATUS.md`](PROJECT_STATUS.md), [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).

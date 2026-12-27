@@ -7,6 +7,8 @@ local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
+local SpriteFactory = require(script.Parent.SpriteKit.SpriteFactory)
+
 local Effects = {}
 Effects.__index = Effects
 
@@ -38,6 +40,9 @@ function Effects.new(config: any, theme: any, localId: string)
 	self.lastCountdown = nil
 	self.lastResetCount = nil
 	self.lastBounceSound = 0
+	self.stars = {}
+	self.starT0 = nil
+	self.starSeeds = {}
 	self.trail = nil
 	self.soundEnabled = true
 	self.snapshot = nil
@@ -227,8 +232,84 @@ function Effects:floatText(text: string, x: number, z: number, color: Color3, si
 	end)
 end
 
+-- Pooled radial sparkle burst (Reference 4 "star burst" effect): a fixed pool
+-- of pixel sparkle labels reused for goals and wins, animated in onRender.
+function Effects:starBurst()
+	if self.destroyed then
+		return
+	end
+	local cam = workspace.CurrentCamera
+	local vpX = if cam then cam.ViewportSize.X else 1280
+	local vpY = if cam then cam.ViewportSize.Y else 720
+	local scale = math.clamp(math.min(vpX, vpY) / 720, 0.6, 1.4)
+	local cx, cy = vpX * 0.5, vpY * 0.42
+	local n = 16
+	table.clear(self.starSeeds)
+	for i = 1, n do
+		local s = self.stars[i]
+		if not s then
+			s = SpriteFactory.newImageLabel({
+				kind = "icon",
+				key = "sparkle",
+				name = "GoalSparkle",
+				parent = self.root,
+				fallbackColor = self.theme.Colors.Gold or Color3.fromRGB(255, 201, 64),
+				fallbackText = "+",
+			})
+			s.AnchorPoint = Vector2.new(0.5, 0.5)
+			s.ScaleType = Enum.ScaleType.Fit
+			s.ZIndex = 6
+			self.stars[i] = s
+		end
+		local ang = (i - 1) / n * 2 * math.pi + (math.random() - 0.5) * 0.25
+		local dist = (120 + math.random() * 190) * scale
+		local size = (22 + math.random() * 26) * scale
+		self.starSeeds[i] = { ang = ang, dist = dist, size = size }
+		s.Position = UDim2.fromOffset(cx, cy)
+		s.Size = UDim2.fromOffset(size, size)
+		s.Rotation = math.random() * 360
+		s.Visible = true
+	end
+	for i = n + 1, #self.stars do
+		self.stars[i].Visible = false
+	end
+	self.starT0 = os.clock()
+end
+
 function Effects:onRender()
-	if self.destroyed or not self.trail then
+	if self.destroyed then
+		return
+	end
+	-- Animate the pooled goal sparkles (ease-out radial flight + shrink out).
+	if self.starT0 then
+		local t = (os.clock() - self.starT0) / 0.9
+		if t >= 1 then
+			self.starT0 = nil
+			for _, s in ipairs(self.stars) do
+				s.Visible = false
+			end
+		else
+			local cam = workspace.CurrentCamera
+			local vpX = if cam then cam.ViewportSize.X else 1280
+			local vpY = if cam then cam.ViewportSize.Y else 720
+			local cx, cy = vpX * 0.5, vpY * 0.42
+			local rise = 1 - (1 - t) * (1 - t) * (1 - t)
+			local fade = math.clamp(1 - math.max(0, (t - 0.5) / 0.5), 0, 1)
+			for i = 1, #self.starSeeds do
+				local seed = self.starSeeds[i]
+				local s = self.stars[i]
+				if s then
+					local d = seed.dist * rise
+					s.Position = UDim2.fromOffset(cx + math.cos(seed.ang) * d, cy + math.sin(seed.ang) * d)
+					local size = seed.size * fade
+					s.Size = UDim2.fromOffset(size, size)
+					s.Rotation = (s.Rotation + 9 * fade)
+					s.Visible = size > 1
+				end
+			end
+		end
+	end
+	if not self.trail then
 		return
 	end
 	local snap = self.snapshot
@@ -310,12 +391,14 @@ function Effects:handleEvent(event: any)
 		self:playSound("goal")
 		self:playSound("goalCheer")
 		self:flash(event.team)
+		self:starBurst()
 		self:confetti(event.team)
 	elseif kind == "goal_reset" then
 		self:playSound("kickoff")
 	elseif kind == "match_end" then
 		self:playSound("final")
 		if event.winner == "Blue" or event.winner == "Red" then
+			self:starBurst()
 			self:confetti(event.winner)
 		end
 	elseif kind == "drop" then

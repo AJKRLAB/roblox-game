@@ -3,6 +3,63 @@
 > Chronological record for the UPDATED specification work (2026-12-26 onward). Older history: `WORK_LOG.md`, `PROJECT_PROGRESS.md`.
 > Rule: record only what was actually done and observed. Newest session first.
 
+## 2026-12-27 — Session 3: Reference-locked visual upgrade recorded, HUD §15 fixes, Replay, loading screen, Studio Play Solo re-verification
+
+### Starting state (found, not created this session)
+- HEAD `fb5835e`, branch `3d-redesign`. Working tree carried a large **uncommitted, previously undocumented visual upgrade** from the prior session: rebuilt menu (`MenuGui.luau`), mode-select cards (`ModeSelectGui.luau`), impact/star-burst FX (`Effects.luau`), bigger lobby/hall/stadium geometry (`LobbyBuilder.luau` 582 lines, `StadiumBuilder.luau` 530 lines, `init.server.luau` lighting), world sprites (`WorldRenderer.luau`), menu camera moved to stadium backdrop `{0,21,1662}` lookAt `{0,5,1590}`, match camera 20/11/30, new sprite icons + art generator (`SpriteData.luau` 2500 lines, `tools/art/gen_sprites.py`, `preview_icons.png`), `RemoteReplay` + handler (`MatchService.luau`), loading screen (`init.client.luau`), sprite shield tweaks.
+- 14 modified files, 3 untracked reference crops (`p13_crop_hall.png`, `p13_crop_lobby.png`, `p16_view.png`).
+
+### Fixes added this session
+- `src/client/Hud.luau`:
+  - Brighter teal action-button gradient/stroke; icons now sized/positioned above labels and captions.
+  - Scoreboard rebuilt to §15/Ref 5 shape: blue-left / red-right split pill (`barW = clamp(vw*0.46, 430s, 640s)`, `barH = 64s`), centred "Blue 0 - 0 Red" with dash, names fill face→score gap, possession pips on top edge, separate timer capsule hanging below the pill (`capW = clamp(132s, 112s, 160s)`, `capH = 30s`, mode label + right-aligned timer).
+  - Removed pixel-art `goalBurst` sprite from the goal overlay (hard blocks scaled into a dark artifact); gold "GOAL!" wordmark alone under the timer, top-right navy "Goal! <Team> Scored!" toast, "3s" cyan capsule + "No one can reach the ball!" caption laid out below the wordmark.
+  - Action buttons swapped to Ref §15 order: PASS (paw icon) left, larger KICK (rugby ball) right.
+  - Added `UIPadding` inside result `Back to Lobby` and `Replay` buttons (text no longer touches edges).
+  - `setTouchVisible` blanks key captions ("SPACE"/"E") in touch mode and restores them on desktop.
+  - `setQueue` hides the HUD queue card when `queuedMode == nil` or `phase == "hall"`.
+- `src/client/init.client.luau`:
+  - `StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList / Backpack, false)` via `hideDefaultCoreGui()` at startup and each `State` (removes Roblox leaderboard overlay covering the goal toast).
+  - Hall `setQueue(nil, nil)` — queue state only on the ModeSelect cards.
+- `src/client/MenuGui.luau`: removed bottom-right "Version" watermark label (no `version` references remain; file saved UTF-8 no BOM, LF).
+- Earlier same-day work included in this working tree (from the prior session, recorded here for completeness): loading screen (`BallHuntLoading`), `Replay` remote + server handler in `MatchService.luau` (only when `inMatch` and `m.overAt`; removes player, bot replaces, returns to hall and re-enters same mode queue with aged join so bots backfill immediately), `Effects:starBurst()`, larger world geometry (2729 world instances vs 2107), icon sprites ("paw", "ball", "burst", etc.).
+
+### Checks run (this session)
+- Syntax check all `src/**/*.luau` via `@lune/luau`: **27 files, 0 bad**.
+- `scripts/test.ps1`: **115 passed, 0 failed**.
+- `scripts/build.ps1`: `build/BALL_HUNT.rbxlx` = **502,890 bytes**, SHA-256 `6225923648A080E58B5C9FC1BCF19D6636E7BE7E8ABA66ED4569A24F1B74298E`.
+- Roblox Studio 0.751 Play Solo, PC, new build, log `0.751.0.7511605_20261227T005244Z_Studio_7E0C8_last.log`:
+  - `[BallHunt] server ready (v0.2.0) - 2729 world instances`, `[BallHunt] client ready`, four `match started mode=1v1 players=1` / `match ended mode=1v1`; no game script errors (only Roblox built-in HttpTrace/DAP noise).
+  - Menu: watermark gone, PlayerList overlay gone, bright stadium backdrop, pixel logo, green Play, navy Settings/Profile.
+  - Play → lobby clean; hold W → hall; JOIN QUEUE 1v1 → card shows "1/2" + "Waiting for players — bots fill in 8s [BOT]" + red LEAVE QUEUE, others "IN ANOTHER QUEUE", Back clear.
+  - Match HUD: split "Blue 0 - 0 Red" scoreboard + separate "1v1 1:58" capsule, paw Pass / larger rugby-ball Kick with SPACE / E captions.
+  - Goal overlay in burst frames (`q017`–`q027`, `q041`–`q051`, `q066+` of prior run; `q020`/`q044` archived as previews): gold "GOAL!" without blocky burst, "3s" chip + caption, top-right "Goal! / Red Scored!" fully visible, confetti, score 0–1 then 0–2.
+  - Result overlay (`q067`–`q080`, archived `p7_result.png`): "RED TEAM WINS!", faces, 0 : 3, "1v1 - First to 3 goals", "Replay or return to lobby - auto in 5s", padded green REPLAY and blue BACK TO LOBBY.
+  - Auto-return after result: observed returning to lobby (`Waiting for players... 1/10`, "Walk into the glowing PLAY portal!").
+  - **NOT verified this session:** Replay button click (detection loop test was interrupted before click; only server code + UI existence verified), Back to Lobby click, Settings/Profile panels on the new menu, right-drag camera, audio, touch/mobile, Local Server multi-client, profiling, published place.
+- **Interruption:** the owner interrupted long Studio automation around 14:18 and closed Studio; no replay-click evidence exists — do not claim it.
+
+### Visual previews & approval record (10-minute rule)
+- New `docs/previews/` created with 7 Studio-rendered PNGs captured from the 502,890-byte build on 2026-12-27:
+  - `p1_main_menu.png` (Ref 5 top-left, Ref 6 logo)
+  - `p2_lobby.png` (Ref 5 top-right)
+  - `p3_hall.png`, `p3_hall_queued.png` (Ref 5 bottom-left)
+  - `p4_match_hud.png` (Ref 5 bottom-right, §15 preview)
+  - `p6_goal_overlay.png` (§15 preview p.16)
+  - `p7_result.png` (Ref 4/5 style, spec §4 step 6)
+- Mapping details in `docs/previews/README.md`. Reference crops already in `docs/reference/updated_pdf/` (`p13_crop_hall.png`, `p13_crop_lobby.png`, `p16_view.png`) committed with this set.
+- **Approval request:** presented to owner in this session's report (2026-12-27). No owner reply recorded at write time; 10-minute rule window starts at send. If no reply arrives, the reference-locked build stays; any change request is logged here and applied in a follow-up commit. This session's HUD/layout fixes already implement the closest faithful reading of the supplied references; no new visual direction was invented.
+
+### Documentation & backup
+- Updated: `PROJECT_STATUS.md` (≈86% implemented / ≈64% verified, evidence table), `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md` (this entry), `QA_CHECKLIST.md`, `TECHNICAL_DOCUMENTATION.md`, `AI_HANDOVER.md`, `MASTER_PLAN.md`, `KNOWN_ISSUES.md`, `docs/previews/README.md`.
+- Backups unchanged: `backups/BALL_HUNT_pre_goal_reset_v0.2.0.rbxlx` (531,318 B), `backups/BALL_HUNT_source_build_463265_20261226_pre_reference_upgrade.rbxlx` (463,265 B), `backups/BALL_HUNT_studio_saved_20261226_pre_reference_upgrade.rbxlx` (543,270 B).
+- Commit: includes all 14 modified source/art files + 3 reference crops + 7 previews + previews README + docs. Push only `3d-redesign`.
+
+### Next task
+- Owner approval/revisions on `docs/previews/`; verify Replay click + Back to Lobby click + Settings/Profile in Studio; then Local Server multi-client M1–M7, Device D2–D4, profiling P1, owner private publish U1–U3.
+
+---
+
 ## 2026-12-26 (evening) — Session 2: Re-audit vs UPDATED PDF, backup, plan refresh
 
 ### Audit (what I actually did)

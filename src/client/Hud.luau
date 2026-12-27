@@ -30,6 +30,15 @@ local CYAN = Color3.fromRGB(82, 228, 255)
 local PINK = Color3.fromRGB(255, 130, 212)
 local LIME = Color3.fromRGB(150, 240, 120)
 local DIM = Color3.fromRGB(4, 8, 20)
+-- Reference 5 / §15 palette additions (teal action buttons, timer capsule).
+local TEAL_TOP = Color3.fromRGB(104, 204, 232)
+local TEAL_MID = Color3.fromRGB(44, 132, 172)
+local TEAL_BOT = Color3.fromRGB(16, 68, 102)
+local TEAL_STROKE = Color3.fromRGB(186, 242, 255)
+local GREEN_TOP = Color3.fromRGB(128, 236, 100)
+local GREEN_MID = Color3.fromRGB(56, 184, 66)
+local GREEN_BOT = Color3.fromRGB(20, 112, 38)
+local GREEN_STROKE = Color3.fromRGB(10, 58, 22)
 
 local function new(className: string, props: { [string]: any }, parent: Instance?): any
 	local inst = Instance.new(className)
@@ -77,8 +86,9 @@ local function getSafeInsets(): (number, number, number, number)
 	return top, bottom, left, right
 end
 
--- Circular glossy action button with a text label and a small key caption.
-local function makeActionButton(parent: Instance, text: string, caption: string, c1: Color3, c2: Color3, c3: Color3): TextButton
+-- Round glossy action button in the Reference 5 / §15 preview style: a pixel
+-- icon above a white outlined label inside a translucent teal glass circle.
+local function makeActionButton(parent: Instance, text: string, caption: string, iconKey: string, c1: Color3, c2: Color3, c3: Color3, strokeColor: Color3): TextButton
 	local btn = new("TextButton", {
 		Name = "Btn_" .. text,
 		Text = "",
@@ -96,38 +106,60 @@ local function makeActionButton(parent: Instance, text: string, caption: string,
 		}),
 		Rotation = 90,
 	}, btn)
-	addStroke(btn, Color3.fromRGB(8, 18, 52), 4)
-	local gloss = new("Frame", {
-		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		BackgroundTransparency = 0.8,
+	addStroke(btn, strokeColor, 4, 0.12)
+	-- Inner highlight rim (double ring like the reference buttons).
+	local rim = new("Frame", {
+		Name = "Rim",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.88, 0.88),
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromScale(0.12, 0.07),
-		Size = UDim2.fromScale(0.76, 0.3),
 	}, btn)
-	addCorner(gloss, 999)
+	addCorner(rim, 999)
+	addStroke(rim, Color3.fromRGB(255, 255, 255), 2, 0.66)
+
+	if iconKey ~= "" then
+		local icon = SpriteFactory.newImageLabel({
+			kind = "icon",
+			key = iconKey,
+			name = "Icon",
+			parent = btn,
+			fallbackColor = Color3.fromRGB(255, 255, 255),
+			fallbackText = "",
+		})
+		icon.ScaleType = Enum.ScaleType.Fit
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.36)
+		icon.Size = UDim2.fromScale(0.56, 0.36)
+		icon.ZIndex = 3
+	end
+
 	local label = new("TextLabel", {
 		Name = "Label",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromScale(0, 0.1),
-		Size = UDim2.fromScale(1, 0.62),
+		Position = UDim2.fromScale(0.1, 0.56),
+		Size = UDim2.fromScale(0.8, 0.24),
 		Font = Theme.Fonts.Display,
 		Text = text,
 		TextColor3 = WHITE,
 		TextScaled = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextYAlignment = Enum.TextYAlignment.Center,
+		ZIndex = 3,
 	}, btn)
-	addStroke(label, Color3.fromRGB(8, 22, 60), 3)
+	addStroke(label, Color3.fromRGB(6, 30, 52), 2.5)
 	local cap = new("TextLabel", {
 		Name = "Caption",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromScale(0, 0.68),
-		Size = UDim2.fromScale(1, 0.24),
+		Position = UDim2.fromScale(0.1, 0.81),
+		Size = UDim2.fromScale(0.8, 0.12),
 		Font = Theme.Fonts.Bold,
 		Text = caption,
-		TextColor3 = Color3.fromRGB(236, 242, 255),
+		TextColor3 = Color3.fromRGB(206, 240, 255),
 		TextScaled = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 3,
 	}, btn)
 	return btn
 end
@@ -167,24 +199,29 @@ function Hud.new(callbacks: { [string]: any }?)
 		Visible = false,
 	}, self.root)
 
+	-- Reference 5 / §15 preview: one rounded pill with a blue half on the left,
+	-- a red half on the right and a navy timer capsule in the middle.
 	self.topBar = new("Frame", {
 		Name = "Scoreboard",
 		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundColor3 = NAVY,
-		BackgroundTransparency = 0.08,
+		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 	}, self.matchGroup)
-	addCorner(self.topBar, 26)
-	addStroke(self.topBar, Color3.fromRGB(255, 232, 168), 3)
+	addCorner(self.topBar, 28)
+	addStroke(self.topBar, Color3.fromRGB(255, 236, 176), 3.5)
 	local topGrad = new("UIGradient", {
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(22, 42, 92)),
-			ColorSequenceKeypoint.new(0.5, NAVY),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(22, 42, 92)),
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 122, 252)),
+			ColorSequenceKeypoint.new(0.28, Color3.fromRGB(24, 80, 198)),
+			ColorSequenceKeypoint.new(0.42, Color3.fromRGB(12, 28, 66)),
+			ColorSequenceKeypoint.new(0.58, Color3.fromRGB(12, 28, 66)),
+			ColorSequenceKeypoint.new(0.72, Color3.fromRGB(170, 36, 46)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(236, 66, 62)),
 		}),
-		Rotation = 90,
+		Rotation = 0,
 	}, self.topBar)
-	topGrad.Transparency = NumberSequence.new(0.05)
+	topGrad.Transparency = NumberSequence.new(0.02)
 
 	self.blueFace = SpriteFactory.newImageLabel({ kind = "icon", key = "cat_face_blue", name = "BlueFace", parent = self.topBar, fallbackColor = BLUE })
 	self.blueFace.ScaleType = Enum.ScaleType.Fit
@@ -195,16 +232,74 @@ function Hud.new(callbacks: { [string]: any }?)
 		Text = "0",
 		TextColor3 = WHITE,
 		TextStrokeColor3 = Color3.fromRGB(8, 20, 60),
-		TextStrokeTransparency = 0.2,
+		TextStrokeTransparency = 0.1,
+		TextXAlignment = Enum.TextXAlignment.Center,
 	}, self.topBar)
-	self.midGroup = new("Frame", { Name = "Mid", BackgroundTransparency = 1 }, self.topBar)
+	self.blueName = new("TextLabel", {
+		Name = "BlueName",
+		BackgroundTransparency = 1,
+		Font = Theme.Fonts.Bold,
+		Text = "Blue",
+		TextColor3 = Color3.fromRGB(214, 236, 255),
+		TextStrokeColor3 = Color3.fromRGB(8, 20, 60),
+		TextStrokeTransparency = 0.2,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, self.topBar)
+	self.redScore = new("TextLabel", {
+		Name = "RedScore",
+		BackgroundTransparency = 1,
+		Font = Theme.Fonts.Display,
+		Text = "0",
+		TextColor3 = WHITE,
+		TextStrokeColor3 = Color3.fromRGB(8, 20, 60),
+		TextStrokeTransparency = 0.1,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, self.topBar)
+	self.redName = new("TextLabel", {
+		Name = "RedName",
+		BackgroundTransparency = 1,
+		Font = Theme.Fonts.Bold,
+		Text = "Red",
+		TextColor3 = Color3.fromRGB(255, 226, 222),
+		TextStrokeColor3 = Color3.fromRGB(40, 8, 14),
+		TextStrokeTransparency = 0.2,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, self.topBar)
+	self.redFace = SpriteFactory.newImageLabel({ kind = "icon", key = "cat_face_red", name = "RedFace", parent = self.topBar, fallbackColor = RED })
+	self.redFace.ScaleType = Enum.ScaleType.Fit
+
+	-- Score separator ("1 - 0", Reference §15 preview).
+	self.scoreDash = new("TextLabel", {
+		Name = "ScoreDash",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Font = Theme.Fonts.Display,
+		Text = "-",
+		TextColor3 = Color3.fromRGB(170, 190, 230),
+		TextStrokeColor3 = Color3.fromRGB(8, 20, 60),
+		TextStrokeTransparency = 0.3,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, self.topBar)
+
+	-- Centred timer capsule ("2:00" + tiny mode caption).
+	self.timerPill = new("Frame", {
+		Name = "TimerPill",
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundColor3 = Color3.fromRGB(7, 16, 40),
+		BackgroundTransparency = 0.04,
+		BorderSizePixel = 0,
+	}, self.topBar)
+	addCorner(self.timerPill, 999)
+	addStroke(self.timerPill, Color3.fromRGB(130, 224, 255), 2.5, 0.25)
+	self.midGroup = self.timerPill
 	self.modeLabel = new("TextLabel", {
 		Name = "Mode",
 		BackgroundTransparency = 1,
 		Font = Theme.Fonts.Bold,
 		Text = "3v3",
 		TextColor3 = GOLD,
-	}, self.midGroup)
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, self.timerPill)
 	self.timerLabel = new("TextLabel", {
 		Name = "Timer",
 		BackgroundTransparency = 1,
@@ -213,18 +308,9 @@ function Hud.new(callbacks: { [string]: any }?)
 		TextColor3 = WHITE,
 		TextStrokeColor3 = Color3.fromRGB(8, 20, 60),
 		TextStrokeTransparency = 0.2,
-	}, self.midGroup)
-	self.redScore = new("TextLabel", {
-		Name = "RedScore",
-		BackgroundTransparency = 1,
-		Font = Theme.Fonts.Display,
-		Text = "0",
-		TextColor3 = WHITE,
-		TextStrokeColor3 = Color3.fromRGB(8, 20, 60),
-		TextStrokeTransparency = 0.2,
-	}, self.topBar)
-	self.redFace = SpriteFactory.newImageLabel({ kind = "icon", key = "cat_face_red", name = "RedFace", parent = self.topBar, fallbackColor = RED })
-	self.redFace.ScaleType = Enum.ScaleType.Fit
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, self.timerPill)
+
 	self.bluePip = SpriteFactory.newImageLabel({ kind = "icon", key = "ball", name = "BluePip", parent = self.topBar, fallbackColor = GOLD, fallbackText = "o" })
 	self.bluePip.ScaleType = Enum.ScaleType.Fit
 	self.bluePip.Visible = false
@@ -259,43 +345,90 @@ function Hud.new(callbacks: { [string]: any }?)
 		Visible = false,
 		ZIndex = 6,
 	}, self.root)
+
+	-- Top-right navy toast: ball icon + "Goal!" + "<Team> Scored!" (§15 preview).
+	self.goalToast = new("Frame", {
+		Name = "GoalToast",
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundColor3 = NAVY,
+		BackgroundTransparency = 0.03,
+		BorderSizePixel = 0,
+		ZIndex = 8,
+	}, self.goalGroup)
+	addCorner(self.goalToast, 22)
+	addStroke(self.goalToast, GOLD, 3, 0.1)
+	self.goalToastBall = SpriteFactory.newImageLabel({ kind = "icon", key = "ball", name = "Ball", parent = self.goalToast, fallbackColor = WHITE, fallbackText = "o" })
+	self.goalToastBall.ScaleType = Enum.ScaleType.Fit
+	self.goalToastTitle = new("TextLabel", {
+		Name = "Title",
+		BackgroundTransparency = 1,
+		Font = Theme.Fonts.Display,
+		Text = "Goal!",
+		TextColor3 = GOLD,
+		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, self.goalToast)
+	addStroke(self.goalToastTitle, Color3.fromRGB(8, 18, 48), 2.5)
+	self.goalSub = new("TextLabel", {
+		Name = "GoalSub",
+		BackgroundTransparency = 1,
+		Font = Theme.Fonts.Bold,
+		Text = "Blue Scored!",
+		TextColor3 = WHITE,
+		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, self.goalToast)
+	addStroke(self.goalSub, Color3.fromRGB(8, 18, 48), 2)
+
+	-- Gold "GOAL!" wordmark (the pixel-art burst grid scales into hard blocks,
+	-- so the wordmark carries the celebration on its own).
 	self.goalBanner = new("TextLabel", {
 		Name = "GoalBanner",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
 		Font = Theme.Fonts.Display,
 		Text = "GOAL!",
-		TextColor3 = BLUE_LIGHT,
+		TextColor3 = Color3.fromRGB(255, 214, 64),
 		TextStrokeColor3 = Color3.fromRGB(8, 18, 48),
 		TextStrokeTransparency = 0,
 		Rotation = -3,
 		ZIndex = 7,
 	}, self.goalGroup)
-	addStroke(self.goalBanner, Color3.fromRGB(8, 18, 48), 8)
-	self.goalSub = new("TextLabel", {
-		Name = "GoalSub",
+	addStroke(self.goalBanner, Color3.fromRGB(8, 18, 48), 9)
+	-- Yellow-to-orange vertical fill for the wordmark.
+	new("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 244, 120)),
+			ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 208, 56)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 126, 20)),
+		}),
+		Rotation = 90,
+	}, self.goalBanner)
+
+	-- Countdown capsule ("3s") shown during KickoffReset.
+	self.resetChip = new("Frame", {
+		Name = "ResetChip",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundTransparency = 1,
-		Font = Theme.Fonts.Bold,
-		Text = "BLUE SCORED!",
-		TextColor3 = CREAM,
-		TextStrokeColor3 = Color3.fromRGB(8, 18, 48),
-		TextStrokeTransparency = 0,
+		BackgroundColor3 = Color3.fromRGB(9, 22, 54),
+		BackgroundTransparency = 0.03,
+		BorderSizePixel = 0,
 		ZIndex = 7,
 	}, self.goalGroup)
-	addStroke(self.goalSub, Color3.fromRGB(8, 18, 48), 3)
+	addCorner(self.resetChip, 999)
+	addStroke(self.resetChip, CYAN, 3, 0.1)
 	self.resetLabel = new("TextLabel", {
 		Name = "ResetCountdown",
-		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0, 0),
+		Size = UDim2.fromScale(1, 1),
 		Font = Theme.Fonts.Display,
 		Text = "3s",
-		TextColor3 = CYAN,
+		TextColor3 = Color3.fromRGB(150, 240, 255),
 		TextStrokeColor3 = Color3.fromRGB(8, 18, 48),
-		TextStrokeTransparency = 0,
-		ZIndex = 7,
-	}, self.goalGroup)
-	addStroke(self.resetLabel, Color3.fromRGB(8, 18, 48), 6)
+		TextStrokeTransparency = 0.1,
+		ZIndex = 8,
+	}, self.resetChip)
+	addStroke(self.resetLabel, Color3.fromRGB(8, 18, 48), 5)
 	self.resetSub = new("TextLabel", {
 		Name = "ResetCaption",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -330,25 +463,65 @@ function Hud.new(callbacks: { [string]: any }?)
 		TextScaled = true,
 	}, self.hintBar)
 
+	-- Lobby top pill (Reference 5 lobby): navy capsule with white outline and a
+	-- white paw icon, centred at the top of the screen. A small caption under
+	-- it explains the glowing PLAY portal.
 	self.zoneHint = new("Frame", {
 		Name = "ZoneHint",
-		AnchorPoint = Vector2.new(0.5, 1),
-		BackgroundColor3 = NAVY,
-		BackgroundTransparency = 0.15,
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundColor3 = Color3.fromRGB(18, 34, 82),
+		BackgroundTransparency = 0.04,
 		BorderSizePixel = 0,
 		Visible = false,
 	}, self.root)
-	addCorner(self.zoneHint, 22)
-	addStroke(self.zoneHint, CYAN, 2, 0.2)
+	addCorner(self.zoneHint, 26)
+	addStroke(self.zoneHint, WHITE, 2.5, 0.06)
+	new("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(34, 60, 132)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(18, 34, 82)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 22, 60)),
+		}),
+		Rotation = 90,
+	}, self.zoneHint)
+	self.zoneHintIcon = SpriteFactory.newImageLabel({
+		kind = "icon",
+		key = "paw_white",
+		name = "Icon",
+		parent = self.zoneHint,
+		fallbackColor = WHITE,
+		fallbackText = "P",
+	})
+	self.zoneHintIcon.AnchorPoint = Vector2.new(0, 0.5)
+	self.zoneHintIcon.ScaleType = Enum.ScaleType.Fit
+	self.zoneHintIcon.ZIndex = 2
 	self.zoneHintText = new("TextLabel", {
 		Name = "Text",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 54, 0.5, 0),
+		Size = UDim2.new(1, -74, 1, 0),
 		Font = Theme.Fonts.Bold,
-		Text = "",
-		TextColor3 = CREAM,
+		Text = "Waiting for players...  1 / 10",
+		TextColor3 = WHITE,
 		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 2,
 	}, self.zoneHint)
+	self.zoneHintSub = new("TextLabel", {
+		Name = "PlayHint",
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0.5, 0, 0, 60),
+		Size = UDim2.fromOffset(420, 26),
+		Font = Theme.Fonts.Bold,
+		Text = "Walk into the glowing PLAY portal!",
+		TextColor3 = WHITE,
+		TextScaled = true,
+		Visible = false,
+		ZIndex = 3,
+	}, self.root)
+	addStroke(self.zoneHintSub, Color3.fromRGB(16, 30, 82), 3, 0.05)
 
 	-- ---------------------------------------------------------- toast -------
 	self.toast = new("Frame", {
@@ -436,13 +609,14 @@ function Hud.new(callbacks: { [string]: any }?)
 		Name = "Joystick",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Size = UDim2.fromOffset(150, 150),
-		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		BackgroundTransparency = 0.82,
+		BackgroundColor3 = Color3.fromRGB(140, 170, 170),
+		BackgroundTransparency = 0.74,
 		BorderSizePixel = 0,
 		Visible = false,
 		ZIndex = 4,
 	}, self.root)
 	addCorner(self.joystick, 999)
+	addStroke(self.joystick, Color3.fromRGB(226, 240, 236), 3, 0.4)
 	self.joystickRing = new("Frame", {
 		Name = "Ring",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -451,17 +625,17 @@ function Hud.new(callbacks: { [string]: any }?)
 		BackgroundTransparency = 1,
 	}, self.joystick)
 	addCorner(self.joystickRing, 999)
-	addStroke(self.joystickRing, Color3.fromRGB(255, 255, 255), 3, 0.35)
+	addStroke(self.joystickRing, Color3.fromRGB(240, 250, 244), 2.5, 0.5)
 	self.joystickKnob = new("Frame", {
 		Name = "Knob",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.44, 0.44),
-		BackgroundColor3 = Color3.fromRGB(96, 176, 255),
+		BackgroundColor3 = Color3.fromRGB(120, 200, 190),
 		BorderSizePixel = 0,
 	}, self.joystick)
 	addCorner(self.joystickKnob, 999)
-	addStroke(self.joystickKnob, WHITE, 3, 0.15)
+	addStroke(self.joystickKnob, Color3.fromRGB(236, 250, 246), 3, 0.3)
 	new("Frame", {
 		Name = "Shine",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -474,9 +648,9 @@ function Hud.new(callbacks: { [string]: any }?)
 	addCorner(self.joystickKnob, 999)
 
 	-- --------------------------------------------------- action buttons -----
-	self.passButton = makeActionButton(self.root, "PASS", "SPACE", BLUE_LIGHT, BLUE, Color3.fromRGB(18, 62, 176))
+	self.passButton = makeActionButton(self.root, "Pass", "SPACE", "paw", TEAL_TOP, TEAL_MID, TEAL_BOT, TEAL_STROKE)
 	self.passButton.Visible = false
-	self.kickButton = makeActionButton(self.root, "KICK", "E", Color3.fromRGB(255, 168, 110), Color3.fromRGB(238, 80, 84), Color3.fromRGB(172, 32, 56))
+	self.kickButton = makeActionButton(self.root, "Kick", "E", "ball", TEAL_TOP, TEAL_MID, TEAL_BOT, TEAL_STROKE)
 	self.kickButton.Visible = false
 	self.passButton.Activated:Connect(function()
 		if self.callbacks.onPass then
@@ -582,6 +756,12 @@ function Hud.new(callbacks: { [string]: any }?)
 	}, self.resultPanel)
 	addCorner(self.resultButton, 24)
 	addStroke(self.resultButton, Color3.fromRGB(8, 26, 84), 4)
+	new("UIPadding", {
+		PaddingTop = UDim.new(0, 8),
+		PaddingBottom = UDim.new(0, 10),
+		PaddingLeft = UDim.new(0, 20),
+		PaddingRight = UDim.new(0, 20),
+	}, self.resultButton)
 	new("UIGradient", {
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, BLUE_LIGHT),
@@ -593,6 +773,39 @@ function Hud.new(callbacks: { [string]: any }?)
 	self.resultButton.Activated:Connect(function()
 		if self.callbacks.onLeaveMatch then
 			self.callbacks.onLeaveMatch()
+		end
+	end)
+	-- Replay button (spec §4 step 6 "replay or return to lobby").
+	self.replayButton = new("TextButton", {
+		Name = "Replay",
+		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundColor3 = GREEN_MID,
+		AutoButtonColor = false,
+		Text = "REPLAY",
+		Font = Theme.Fonts.Display,
+		TextColor3 = WHITE,
+		TextScaled = true,
+		BorderSizePixel = 0,
+	}, self.resultPanel)
+	addCorner(self.replayButton, 24)
+	addStroke(self.replayButton, GREEN_STROKE, 4)
+	new("UIPadding", {
+		PaddingTop = UDim.new(0, 8),
+		PaddingBottom = UDim.new(0, 10),
+		PaddingLeft = UDim.new(0, 20),
+		PaddingRight = UDim.new(0, 20),
+	}, self.replayButton)
+	new("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, GREEN_TOP),
+			ColorSequenceKeypoint.new(0.5, GREEN_MID),
+			ColorSequenceKeypoint.new(1, GREEN_BOT),
+		}),
+		Rotation = 90,
+	}, self.replayButton)
+	self.replayButton.Activated:Connect(function()
+		if self.callbacks.onReplay then
+			self.callbacks.onReplay()
 		end
 	end)
 
@@ -621,68 +834,124 @@ function Hud:relayout()
 	local s = math.clamp(math.min(vw, vh) / 720, 0.62, 1.2)
 	local portrait = vh > vw * 1.05
 
-	-- Scoreboard ----
-	local barW = math.clamp(vw * 0.56, 380 * s, 720)
+	-- Scoreboard (Reference §15 preview: split blue/red pill, score centred,
+	-- timer capsule hanging under the pill) ----
+	local barW = math.clamp(vw * 0.46, 430 * s, 640 * s)
 	if portrait then
-		barW = math.min(vw - 24, 600)
+		barW = math.min(vw - 20, 640)
 	end
-	local barH = 78 * s
+	local barH = 64 * s
+	local barTop = 10 + safeTop
 	self.topBar.Size = UDim2.fromOffset(barW, barH)
-	self.topBar.Position = UDim2.new(0.5, 0, 0, 10 + safeTop)
-	local face = 64 * s
+	self.topBar.Position = UDim2.new(0.5, 0, 0, barTop)
+	local face = 46 * s
 	self.blueFace.Size = UDim2.fromOffset(face, face)
 	self.blueFace.Position = UDim2.fromOffset(10 * s, (barH - face) * 0.5)
 	self.redFace.Size = UDim2.fromOffset(face, face)
 	self.redFace.AnchorPoint = Vector2.new(1, 0)
 	self.redFace.Position = UDim2.new(1, -10 * s, 0, (barH - face) * 0.5)
-	local scoreW = 78 * s
-	self.blueScore.Size = UDim2.fromOffset(scoreW, barH)
-	self.blueScore.Position = UDim2.fromOffset(10 * s + face, 0)
-	self.blueScore.TextSize = 50 * s
-	self.redScore.Size = UDim2.fromOffset(scoreW, barH)
-	self.redScore.AnchorPoint = Vector2.new(1, 0)
-	self.redScore.Position = UDim2.new(1, -(10 * s + face), 0, 0)
-	self.redScore.TextSize = 50 * s
-	local pipW = 34 * s
+
+	-- Score cluster in the middle: "1 - 0".
+	local scoreGap = math.clamp(barW * 0.05, 20 * s, 34 * s)
+	self.blueScore.AnchorPoint = Vector2.new(0.5, 0.5)
+	self.blueScore.Position = UDim2.new(0.5, -scoreGap, 0.5, 0)
+	self.blueScore.Size = UDim2.fromOffset(52 * s, barH)
+	self.blueScore.TextSize = 38 * s
+	self.redScore.AnchorPoint = Vector2.new(0.5, 0.5)
+	self.redScore.Position = UDim2.new(0.5, scoreGap, 0.5, 0)
+	self.redScore.Size = UDim2.fromOffset(52 * s, barH)
+	self.redScore.TextSize = 38 * s
+	self.scoreDash.AnchorPoint = Vector2.new(0.5, 0.5)
+	self.scoreDash.Position = UDim2.new(0.5, 0, 0.5, 0)
+	self.scoreDash.Size = UDim2.fromOffset(20 * s, barH)
+	self.scoreDash.TextSize = 30 * s
+
+	-- Team names fill the space between the face and the score cluster.
+	local nameH = 26 * s
+	local nameX = 10 * s + face + 4 * s
+	local nameW = math.max(40 * s, barW * 0.5 - scoreGap - 16 * s - nameX)
+	self.blueName.AnchorPoint = Vector2.new(0, 0.5)
+	self.blueName.Position = UDim2.fromOffset(nameX, barH * 0.5)
+	self.blueName.Size = UDim2.fromOffset(nameW, nameH)
+	self.blueName.TextSize = 20 * s
+	self.redName.AnchorPoint = Vector2.new(1, 0.5)
+	self.redName.Position = UDim2.new(1, -nameX, 0.5, 0)
+	self.redName.Size = UDim2.fromOffset(nameW, nameH)
+	self.redName.TextSize = 20 * s
+
+	-- Ball-possession pips perch on the top edge above each score.
+	local pipW = 18 * s
 	self.bluePip.Size = UDim2.fromOffset(pipW, pipW * 0.85)
-	self.bluePip.AnchorPoint = Vector2.new(1, 0.5)
-	self.bluePip.Position = UDim2.new(0, 10 * s + face + scoreW + 4 * s + pipW, 0.5, 0)
-	self.bluePip.Visible = false
+	self.bluePip.AnchorPoint = Vector2.new(0.5, 1)
+	self.bluePip.Position = UDim2.new(0.5, -scoreGap, 0, -1 * s)
 	self.redPip.Size = UDim2.fromOffset(pipW, pipW * 0.85)
-	self.redPip.AnchorPoint = Vector2.new(0, 0.5)
-	self.redPip.Position = UDim2.new(1, -(10 * s + face + scoreW + 4 * s + pipW), 0.5, 0)
-	self.redPip.Visible = false
-	local midW = barW - (10 * s + face + scoreW + pipW) * 2 - 12 * s
-	self.midGroup.AnchorPoint = Vector2.new(0.5, 0)
-	self.midGroup.Position = UDim2.new(0.5, 0, 0, 0)
-	self.midGroup.Size = UDim2.fromOffset(math.max(60, midW), barH)
-	self.modeLabel.Position = UDim2.fromOffset(0, 8 * s)
-	self.modeLabel.Size = UDim2.fromOffset(self.midGroup.Size.X.Offset, 22 * s)
-	self.modeLabel.TextSize = 18 * s
-	self.timerLabel.Position = UDim2.fromOffset(0, 28 * s)
-	self.timerLabel.Size = UDim2.fromOffset(self.midGroup.Size.X.Offset, barH - 34 * s)
-	self.timerLabel.TextSize = 42 * s
+	self.redPip.AnchorPoint = Vector2.new(0.5, 1)
+	self.redPip.Position = UDim2.new(0.5, scoreGap, 0, -1 * s)
+
+	-- Timer capsule hangs under the middle of the pill, separate from the score.
+	local capW = math.clamp(132 * s, 112 * s, 160 * s)
+	local capH = 30 * s
+	self.timerPill.AnchorPoint = Vector2.new(0.5, 0)
+	self.timerPill.Position = UDim2.new(0.5, 0, 1, -2 * s)
+	self.timerPill.Size = UDim2.fromOffset(capW, capH)
+	self.modeLabel.AnchorPoint = Vector2.new(0, 0.5)
+	self.modeLabel.Position = UDim2.fromOffset(14 * s, 0)
+	self.modeLabel.Size = UDim2.fromOffset(38 * s, 20 * s)
+	self.modeLabel.TextSize = 15 * s
+	self.modeLabel.TextXAlignment = Enum.TextXAlignment.Left
+	self.timerLabel.AnchorPoint = Vector2.new(0, 0.5)
+	self.timerLabel.Position = UDim2.fromOffset(50 * s, 0)
+	self.timerLabel.Size = UDim2.fromOffset(capW - 60 * s, capH)
+	self.timerLabel.TextSize = 21 * s
+	self.timerLabel.TextXAlignment = Enum.TextXAlignment.Right
 
 	-- Announce ----
 	self.announceLabel.Position = UDim2.new(0.5, 0, 0.36, 0)
 	self.announceLabel.Size = UDim2.fromOffset(math.min(vw - 40, 560 * s), 130 * s)
 	self.announceLabel.TextSize = 104 * s
 
-	-- Goal celebration / kickoff reset overlay (below the scoreboard) ----
+	-- Goal celebration / kickoff reset overlay (Reference §15 preview) ----
 	self.goalGroup.Size = UDim2.fromOffset(vw, vh)
-	local gh = 10 + safeTop + barH
-	self.goalBanner.Position = UDim2.new(0.5, 0, 0, gh + 44 * s)
-	self.goalBanner.Size = UDim2.fromOffset(math.min(vw - 40, 460 * s), 86 * s)
-	self.goalBanner.TextSize = 76 * s
-	self.goalSub.Position = UDim2.new(0.5, 0, 0, gh + 92 * s)
-	self.goalSub.Size = UDim2.fromOffset(math.min(vw - 40, 320 * s), 28 * s)
-	self.goalSub.TextSize = 23 * s
-	self.resetLabel.Position = UDim2.new(0.5, 0, 0, gh + 142 * s)
-	self.resetLabel.Size = UDim2.fromOffset(180 * s, 54 * s)
-	self.resetLabel.TextSize = 44 * s
-	self.resetSub.Position = UDim2.new(0.5, 0, 0, gh + 176 * s)
-	self.resetSub.Size = UDim2.fromOffset(math.min(vw - 40, 340 * s), 26 * s)
-	self.resetSub.TextSize = 18 * s
+	local gh = barTop + barH + capH - 2 * s
+	local gk = if portrait then 0.82 else 1
+
+	-- Top-right navy toast: ball icon + "Goal!" + "<Team> Scored!".
+	local toastW = math.min(268 * gk * s, vw * 0.42)
+	local toastH = 68 * gk * s
+	self.goalToast.Position = UDim2.new(1, -(14 * s + safeRight * 0.5), 0, barTop)
+	self.goalToast.Size = UDim2.fromOffset(toastW, toastH)
+	local tBall = toastH * 0.66
+	self.goalToastBall.Position = UDim2.fromOffset(10 * gk * s, (toastH - tBall) * 0.5)
+	self.goalToastBall.Size = UDim2.fromOffset(tBall, tBall)
+	local tX = 12 * gk * s + tBall
+	self.goalToastTitle.Position = UDim2.fromOffset(tX, 6 * gk * s)
+	self.goalToastTitle.Size = UDim2.fromOffset(toastW - tX - 8 * s, toastH * 0.44)
+	self.goalToastTitle.TextSize = 26 * gk * s
+	self.goalSub.Position = UDim2.fromOffset(tX, toastH * 0.5 + 2 * gk * s)
+	self.goalSub.Size = UDim2.fromOffset(toastW - tX - 8 * s, toastH * 0.36)
+	self.goalSub.TextSize = 18 * gk * s
+
+	-- Gold "GOAL!" wordmark centred under the timer capsule.
+	local banW = math.min(vw - 32, 620 * gk * s)
+	local banH = 104 * gk * s
+	local banY = gh + 2 * gk * s
+	self.goalBanner.AnchorPoint = Vector2.new(0.5, 0)
+	self.goalBanner.Position = UDim2.new(0.5, 0, 0, banY)
+	self.goalBanner.Size = UDim2.fromOffset(banW, banH)
+	self.goalBanner.TextSize = 118 * gk * s
+
+	-- Countdown capsule ("3s") + caption, clear of the local cat.
+	local chipW = 140 * gk * s
+	local chipH = 46 * gk * s
+	local chipY = banY + banH + 4 * gk * s
+	self.resetChip.AnchorPoint = Vector2.new(0.5, 0)
+	self.resetChip.Position = UDim2.new(0.5, 0, 0, chipY)
+	self.resetChip.Size = UDim2.fromOffset(chipW, chipH)
+	self.resetLabel.TextSize = 34 * gk * s
+	self.resetSub.AnchorPoint = Vector2.new(0.5, 0)
+	self.resetSub.Position = UDim2.new(0.5, 0, 0, chipY + chipH + 6 * gk * s)
+	self.resetSub.Size = UDim2.fromOffset(math.min(vw - 40, 400 * gk * s), 26 * gk * s)
+	self.resetSub.TextSize = 20 * gk * s
 
 	-- PC hint bar ----
 	local hintW = math.clamp(vw * 0.54, 380, 620)
@@ -690,10 +959,16 @@ function Hud:relayout()
 	self.hintBar.Position = UDim2.new(0, 16 + safeLeft, 1, -14 - safeBottom)
 	self.hintText.TextSize = 16 * s
 
-	-- Zone hint ----
-	self.zoneHint.Size = UDim2.fromOffset(math.min(vw - 32, 640 * s), 46 * s)
-	self.zoneHint.Position = UDim2.new(0.5, 0, 1, -18 - safeBottom)
+	-- Lobby waiting pill ----
+	local pillW2 = math.min(vw - 32, 400 * s)
+	self.zoneHint.Size = UDim2.fromOffset(pillW2, 46 * s)
+	self.zoneHint.Position = UDim2.new(0.5, 0, 0, 10 + safeTop)
+	self.zoneHintIcon.Position = UDim2.new(0, 20 * s, 0.5, 0)
+	self.zoneHintIcon.Size = UDim2.fromOffset(28 * s, 28 * s)
 	self.zoneHintText.TextSize = 21 * s
+	self.zoneHintSub.Position = UDim2.new(0.5, 0, 0, 10 + safeTop + 52 * s)
+	self.zoneHintSub.Size = UDim2.fromOffset(math.min(vw - 40, 380 * s), 26 * s)
+	self.zoneHintSub.TextSize = 17 * s
 
 	-- Toast ----
 	self.toast.Size = UDim2.fromOffset(math.min(vw - 40, 460 * s), 46 * s)
@@ -731,14 +1006,14 @@ function Hud:relayout()
 		self.joystick.Position = UDim2.fromOffset(self.joystickDefault.X, self.joystickDefault.Y)
 	end
 
-	-- Action buttons ----
-	local passSize = 108 * s
-	local kickSize = 136 * s
-	local margin = 24 * s
-	local passX = vw - safeRight - margin - passSize * 0.5
-	local passY = vh - safeBottom - margin - passSize * 0.5
-	local kickX = passX - passSize * 0.5 - 10 * s - kickSize * 0.5
+	-- Action buttons: Pass left, bigger Kick right (Reference §15 preview) ----
+	local passSize = 106 * s
+	local kickSize = 134 * s
+	local margin = 22 * s
+	local kickX = vw - safeRight - margin - kickSize * 0.5
 	local kickY = vh - safeBottom - margin - kickSize * 0.5
+	local passX = kickX - kickSize * 0.5 - 14 * s - passSize * 0.5
+	local passY = vh - safeBottom - margin - passSize * 0.5
 	self.passButton.Size = UDim2.fromOffset(passSize, passSize)
 	self.passButton.Position = UDim2.fromOffset(passX, passY)
 	self.kickButton.Size = UDim2.fromOffset(kickSize, kickSize)
@@ -748,36 +1023,55 @@ function Hud:relayout()
 	self.passRadius = passSize * 0.5
 	self.kickRadius = kickSize * 0.5
 
-	-- Result panel ----
-	local rw = math.min(vw - 32, 640 * s)
-	local rh = math.min(vh - 48, 400 * s)
+	-- Result panel (navy card, team faces + score, Replay + Back to Lobby) ----
+	local stacked = vw < 560
+	local rw = math.min(vw - 28, 680 * s)
+	local rh = math.min(vh - 40, (if stacked then 500 else 440) * s)
 	self.resultPanel.Size = UDim2.fromOffset(rw, rh)
-	self.resultTitle.Position = UDim2.new(0.5, 0, 0, 22 * s)
-	self.resultTitle.Size = UDim2.fromOffset(rw - 48 * s, 62 * s)
-	self.resultTitle.TextSize = 54 * s
-	local faceS = 110 * s
+	self.resultTitle.Position = UDim2.new(0.5, 0, 0, 20 * s)
+	self.resultTitle.Size = UDim2.fromOffset(rw - 48 * s, 58 * s)
+	self.resultTitle.TextSize = 50 * s
+	local faceS = 100 * s
 	self.resultBlueFace.Size = UDim2.fromOffset(faceS, faceS)
-	self.resultBlueFace.Position = UDim2.fromOffset(48 * s, 100 * s)
+	self.resultBlueFace.Position = UDim2.fromOffset(44 * s, 96 * s)
 	self.resultRedFace.Size = UDim2.fromOffset(faceS, faceS)
 	self.resultRedFace.AnchorPoint = Vector2.new(1, 0)
-	self.resultRedFace.Position = UDim2.new(1, -48 * s, 0, 100 * s)
+	self.resultRedFace.Position = UDim2.new(1, -44 * s, 0, 96 * s)
 	local scW = 150 * s
-	self.resultBlueScore.Size = UDim2.fromOffset(scW, 100 * s)
-	self.resultBlueScore.Position = UDim2.fromOffset(150 * s, 104 * s)
-	self.resultBlueScore.TextSize = 74 * s
-	self.resultRedScore.Size = UDim2.fromOffset(scW, 100 * s)
+	self.resultBlueScore.Size = UDim2.fromOffset(scW, 96 * s)
+	self.resultBlueScore.Position = UDim2.fromOffset(44 * s + faceS + 6 * s, 98 * s)
+	self.resultBlueScore.TextSize = 70 * s
+	self.resultRedScore.Size = UDim2.fromOffset(scW, 96 * s)
 	self.resultRedScore.AnchorPoint = Vector2.new(1, 0)
-	self.resultRedScore.Position = UDim2.new(1, -150 * s, 0, 104 * s)
-	self.resultRedScore.TextSize = 74 * s
-	self.resultReason.Position = UDim2.new(0.5, 0, 0, 214 * s)
-	self.resultReason.Size = UDim2.fromOffset(rw - 100 * s, 30 * s)
+	self.resultRedScore.Position = UDim2.new(1, -(44 * s + faceS + 6 * s), 0, 98 * s)
+	self.resultRedScore.TextSize = 70 * s
+	self.resultReason.Position = UDim2.new(0.5, 0, 0, 204 * s)
+	self.resultReason.Size = UDim2.fromOffset(rw - 80 * s, 30 * s)
 	self.resultReason.TextSize = 22 * s
-	self.resultCountdown.Position = UDim2.new(0.5, 0, 0, 250 * s)
-	self.resultCountdown.Size = UDim2.fromOffset(rw - 140 * s, 26 * s)
+	self.resultCountdown.Position = UDim2.new(0.5, 0, 0, 238 * s)
+	self.resultCountdown.Size = UDim2.fromOffset(rw - 90 * s, 26 * s)
 	self.resultCountdown.TextSize = 18 * s
-	self.resultButton.Size = UDim2.fromOffset(math.min(rw - 140 * s, 320 * s), 58 * s)
-	self.resultButton.Position = UDim2.new(0.5, 0, 1, -24 * s)
-	self.resultButton.TextSize = 28 * s
+	if stacked then
+		local bw = rw - 100 * s
+		local bh = 58 * s
+		self.replayButton.Size = UDim2.fromOffset(bw, bh)
+		self.replayButton.Position = UDim2.new(0.5, 0, 1, -88 * s)
+		self.replayButton.TextSize = 29 * s
+		self.resultButton.Size = UDim2.fromOffset(bw, bh)
+		self.resultButton.Position = UDim2.new(0.5, 0, 1, -22 * s)
+		self.resultButton.TextSize = 26 * s
+	else
+		local gap = 16 * s
+		local bw = (rw - 96 * s - gap) * 0.5
+		local bh = 62 * s
+		self.replayButton.AnchorPoint = Vector2.new(0.5, 1)
+		self.replayButton.Size = UDim2.fromOffset(bw, bh)
+		self.replayButton.Position = UDim2.new(0.5, -(gap * 0.5 + bw * 0.5), 1, -26 * s)
+		self.replayButton.TextSize = 30 * s
+		self.resultButton.Size = UDim2.fromOffset(bw, bh)
+		self.resultButton.Position = UDim2.new(0.5, gap * 0.5 + bw * 0.5, 1, -26 * s)
+		self.resultButton.TextSize = 27 * s
+	end
 end
 
 -- ------------------------------------------------------------- zone/state ---
@@ -790,8 +1084,10 @@ function Hud:setZone(phase: string)
 	self.matchGroup.Visible = phase == "match"
 	local showHint = phase == "lobby"
 	self.zoneHint.Visible = showHint
+	self.zoneHintSub.Visible = showHint
 	if phase == "lobby" then
-		self.zoneHintText.Text = "Walk into the glowing PLAY portal to enter the Matchmaking Hall"
+		local n = math.clamp(self.lobbyCount or 1, 1, 10)
+		self.zoneHintText.Text = string.format("Waiting for players...  %d / 10", n)
 	end
 	if phase ~= "match" then
 		self.announceLabel.Visible = false
@@ -808,8 +1104,17 @@ function Hud:setZone(phase: string)
 	end
 	if phase == "hall" then
 		self.zoneHint.Visible = false
+		self.zoneHintSub.Visible = false
 	end
 	self:refreshVisibility()
+end
+
+-- Lobby pill count: everyone currently in the plaza (local player included).
+function Hud:setLobbyCount(n: number)
+	self.lobbyCount = math.clamp(n or 1, 1, 10)
+	if self.phase == "lobby" and self.zoneHintText then
+		self.zoneHintText.Text = string.format("Waiting for players...  %d / 10", self.lobbyCount)
+	end
 end
 
 function Hud:refreshVisibility()
@@ -834,6 +1139,14 @@ end
 
 function Hud:setTouchVisible(touchMode: boolean)
 	self.touchMode = touchMode
+	local function setCaption(btn: Instance, text: string)
+		local cap = btn:FindFirstChild("Caption")
+		if cap and cap:IsA("TextLabel") then
+			cap.Text = text
+		end
+	end
+	setCaption(self.passButton, if touchMode then "" else "SPACE")
+	setCaption(self.kickButton, if touchMode then "" else "E")
 	self:relayout()
 	self:refreshVisibility()
 end
@@ -891,7 +1204,7 @@ function Hud:setSnapshot(payload: any)
 		self:showResult(payload.result)
 		local elapsed = os.clock() - (self.resultShownAt or os.clock())
 		local remain = math.max(0, math.ceil(self.resultSeconds - elapsed))
-		self.resultCountdown.Text = string.format("Returning to the Victory Plaza in %d...", remain)
+		self.resultCountdown.Text = string.format("Replay or return to lobby  ·  auto in %ds", remain)
 	end
 end
 
@@ -914,16 +1227,21 @@ function Hud:updateGoalReset(snap: any, hasResult: boolean)
 	local scorer = (gr and gr.scorer) or snap.lastScorer
 	if self.goalShownTeam ~= scorer then
 		self.goalShownTeam = scorer
-		local isRed = scorer == "Red"
-		self.goalBanner.TextColor3 = if isRed then RED_LIGHT else BLUE_LIGHT
-		self.goalSub.Text = if isRed then "RED SCORED!" else "BLUE SCORED!"
+		local teamName = if scorer == "Red" then "Red" else "Blue"
+		self.goalSub.Text = teamName .. " Scored!"
 	end
+	-- The wordmark and toast belong to the celebration; the countdown capsule
+	-- and caption belong to KickoffReset.
+	self.goalBanner.Visible = true
+	self.goalToast.Visible = true
+	self.resetChip.Visible = resetting
 	self.resetLabel.Visible = resetting
 	self.resetSub.Visible = resetting
 	if resetting then
 		local n = math.max(1, math.ceil((gr.remaining or 0) - 0.001))
 		self.resetLabel.Text = tostring(n) .. "s"
 	end
+	self.goalPulse = (self.goalPulse or 0) + 1
 end
 
 function Hud:flashAnnounce(text: string, color: Color3, seconds: number?)
@@ -963,9 +1281,9 @@ function Hud:showResult(result: any)
 	if result.reason == "score_limit" then
 		reason = string.format("First to %d goals", Config.Match.ScoreLimit)
 	elseif result.reason == "time" then
-		reason = "Time up — full time"
+		reason = "Time up - full time"
 	end
-	self.resultReason.Text = string.format("%dv%d  ·  %s", result.mode or 1, result.mode or 1, reason)
+	self.resultReason.Text = string.format("%dv%d  -  %s", result.mode or 1, result.mode or 1, reason)
 	self:refreshVisibility()
 	self:relayout()
 end
@@ -982,7 +1300,8 @@ function Hud:setQueue(queuedMode: number?, queues: any)
 	if self.destroyed then
 		return
 	end
-	if not queuedMode then
+	-- The Matchmaking Hall draws queue state on its own cards and button.
+	if not queuedMode or self.phase == "hall" then
 		self.queueCard.Visible = false
 		self:refreshVisibility()
 		return

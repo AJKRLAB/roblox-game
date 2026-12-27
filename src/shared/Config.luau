@@ -34,11 +34,11 @@ Config.Arena = {
 Config.Camera = {
 	FieldOfView = 68,
 	Match = {
-		Distance = 25, -- studs behind the local cat
-		Height = 13, -- target offset height of the orbit base
-		PitchDegrees = 34, -- downward orbit pitch (clamped below)
-		MinPitchDegrees = 18,
-		MaxPitchDegrees = 58,
+		Distance = 20, -- studs behind the local cat (close third-person like Ref 5)
+		Height = 11, -- target offset height of the orbit base
+		PitchDegrees = 30, -- downward orbit pitch (clamped below)
+		MinPitchDegrees = 16,
+		MaxPitchDegrees = 56,
 		LookAhead = 2.5, -- aim slightly ahead of the local cat
 		BallBias = 0.22, -- aim toward the ball when it is near
 		FollowLerp = 9, -- smoothing factor per second
@@ -57,11 +57,12 @@ Config.Camera = {
 		PitchDegrees = 20,
 		FollowLerp = 10,
 	},
-	-- Menu framing stays in front of the back entrance arch (z = 38.5) so the
-	-- arch never blocks the plaza / PLAY portal backdrop.
+	-- Menu framing: a bright stadium backdrop (Ref 5 top-left / Ref 6) with the
+	-- green checker pitch, cherry blossom trees, stands and blue sky behind
+	-- the logo, cats and buttons. The stadium sits at Config.Arena.Origin.
 	Menu = {
-		Position = { x = 0, y = 12, z = 34 },
-		LookAt = { x = 0, y = 6, z = -12 },
+		Position = { x = 0, y = 21, z = 1662 },
+		LookAt = { x = 0, y = 5, z = 1590 },
 		FieldOfView = 60,
 	},
 	YawSensitivity = 0.22, -- degrees per pixel of drag

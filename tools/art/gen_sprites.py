@@ -597,6 +597,22 @@ def build_icons():
     c.ellipse(8.9, 3.4, 0.7, 0.7, "b")
     icons["paw"] = _finalize_icon(c)
 
+    # Paw colour variants (logo paw mark + white paw for teal action buttons)
+    def _paw_variant(main, hi):
+        c = Canvas(16, 16)
+        c.ellipse(8, 10.4, 4.4, 3.4, main)
+        c.ellipse(3.4, 6.4, 1.9, 1.9, main)
+        c.ellipse(6.5, 3.6, 1.9, 1.9, main)
+        c.ellipse(9.5, 3.6, 1.9, 1.9, main)
+        c.ellipse(12.6, 6.4, 1.9, 1.9, main)
+        c.ellipse(7, 9.8, 1.8, 1.2, hi)
+        c.ellipse(5.9, 3.4, 0.7, 0.7, hi)
+        c.ellipse(8.9, 3.4, 0.7, 0.7, hi)
+        return _finalize_icon(c)
+
+    icons["paw_red"] = _paw_variant("R", "Q")
+    icons["paw_white"] = _paw_variant("W", "w")
+
     # Trophy
     c = Canvas(16, 16)
     c.rrect(3, 2, 12, 8, 2, "G")
