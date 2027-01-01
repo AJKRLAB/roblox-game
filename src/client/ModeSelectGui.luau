@@ -25,8 +25,11 @@ ModeSelectGui.__index = ModeSelectGui
 local NAVY = Color3.fromRGB(10, 20, 48)
 local NAVY_PANEL = Color3.fromRGB(13, 30, 78)
 local NAVY_PANEL_DARK = Color3.fromRGB(8, 18, 52)
-local CARD_TOP = Color3.fromRGB(30, 72, 172)
-local CARD_BOTTOM = Color3.fromRGB(8, 20, 62)
+-- Reference 5 bottom-left: cards are a bright royal-blue glass gradient with a
+-- saturated cyan border so they read against the navy hall.
+local CARD_TOP = Color3.fromRGB(58, 128, 255)
+local CARD_MID = Color3.fromRGB(30, 84, 214)
+local CARD_BOTTOM = Color3.fromRGB(14, 42, 142)
 local WHITE = Color3.fromRGB(255, 252, 243)
 local CREAM = Color3.fromRGB(255, 240, 208)
 local GOLD = Color3.fromRGB(255, 201, 64)
@@ -34,9 +37,9 @@ local CYAN = Color3.fromRGB(82, 228, 255)
 local BLUE = Color3.fromRGB(40, 104, 244)
 local BLUE_LIGHT = Color3.fromRGB(96, 168, 255)
 local RED = Color3.fromRGB(226, 58, 62)
-local DIM_TEXT = Color3.fromRGB(190, 208, 240)
+local DIM_TEXT = Color3.fromRGB(216, 232, 255)
 local DISABLED = Color3.fromRGB(72, 86, 122)
-local NEON_FRAME = Color3.fromRGB(96, 196, 255)
+local NEON_FRAME = Color3.fromRGB(104, 220, 255)
 
 local MODE_STYLE = {
 	{ mode = 1, title = "1 vs 1", sub = "DUEL", color = Color3.fromRGB(70, 225, 255) },
@@ -275,7 +278,7 @@ function ModeSelectGui:_buildCard(index: number, style: any): any
 	local grad = new("UIGradient", {
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, CARD_TOP),
-			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(16, 42, 108)),
+			ColorSequenceKeypoint.new(0.5, CARD_MID),
 			ColorSequenceKeypoint.new(1, CARD_BOTTOM),
 		}),
 		Rotation = 90,

@@ -114,26 +114,24 @@ local function buildPitch(f: Folder, cfg: any, origin: Vector3)
 	lineX("TouchlineE", halfL, 0, halfW * 2, 0.55)
 	lineZ("GoalLineN", 0, -halfW, halfL * 2, 0.55)
 	lineZ("GoalLineS", 0, halfW, halfL * 2, 0.55)
-	-- Halfway line + centre circle (ring of 32 segments) + centre spot.
+	-- Halfway line + centre circle (smooth 48-segment ring inside the 7-stud
+	-- protected dome, as in the Reference A15 preview). Radius 5.6 keeps the
+	-- white marking well inside the cyan shield ring (about a third of its radius).
 	lineX("Halfway", 0, 0, halfW * 2, 0.5)
-	for i = 0, 31 do
-		local ang = math.rad(i * 360 / 32)
-		local seg = block(
-			marks,
-			"CentreRing",
-			Vector3.new(1.15, 0.06, 0.4),
-			origin + Vector3.new(math.cos(ang) * 9, yLine, math.sin(ang) * 9),
-			C.line
-		)
-		seg.CFrame = CFrame.lookAt(origin + Vector3.new(math.cos(ang) * 9, yLine, math.sin(ang) * 9), origin + Vector3.new(math.cos(ang) * 9, yLine, 0))
+	local ringR = 7.35
+	local ringSegs = 48
+	local ringStep = (2 * math.pi * ringR) / ringSegs
+	for i = 0, ringSegs - 1 do
+		local ang = (i / ringSegs) * 2 * math.pi
+		local px = origin.x + math.cos(ang) * ringR
+		local pz = origin.z + math.sin(ang) * ringR
+		local pos = Vector3.new(px, origin.y + yLine, pz)
+		local tangent = Vector3.new(-math.sin(ang), 0, math.cos(ang))
+		local seg = block(marks, "CentreCircle", Vector3.new(0.12, 0.06, ringStep * 1.12), pos, C.line)
+		seg.CFrame = CFrame.lookAt(pos, pos + tangent)
 	end
 	disc(marks, "CentreSpot", 0.9, 0.06, origin + Vector3.new(0, yLine, 0), C.line)
 	disc(marks, "CentreSpotBlue", 0.55, 0.09, origin + Vector3.new(0, yLine + 0.02, 0), C.blue)
-	-- Kickoff hash marks around the centre circle.
-	for i = 0, 7 do
-		local ang = math.rad(i * 45 + 22.5)
-		block(marks, "CentreTick", Vector3.new(0.35, 0.07, 1.1), origin + Vector3.new(math.cos(ang) * 10.4, yLine, math.sin(ang) * 10.4), C.line)
-	end
 
 	-- Goal boxes + penalty spots + penalty arcs at both ends.
 	for _, side in ipairs({ -1, 1 }) do

@@ -46,12 +46,21 @@ Config.Camera = {
 		FollowLerp = 9, -- smoothing factor per second
 	},
 	Lobby = {
-		Distance = 21,
-		Height = 9,
-		PitchDegrees = 26,
+		Distance = 18,
+		Height = 8,
+		PitchDegrees = 23,
 		MinPitchDegrees = 12,
 		MaxPitchDegrees = 48,
 		FollowLerp = 10,
+	},
+	-- Reference 15 (p.16) goal celebration framing: locked on the centre
+	-- ball/dome, camera behind the restart taker, cat bottom-centre, dome
+	-- centred in the mid-ground with the stands behind.
+	ResetShot = {
+		Distance = 44.0, -- studs from the centre ball
+		PitchDegrees = 16.5,
+		TargetY = -2.4,
+		FieldOfView = 68,
 	},
 	Hall = {
 		Distance = 22,
@@ -141,7 +150,8 @@ Config.Match = {
 	-- countdown) -> Playing. All timing is server-owned and sent in snapshots.
 	GoalCelebrationSeconds = 1.2,
 	KickoffResetSeconds = 3.0,
-	KickoffProtectRadius = 7.0, -- studs from the centre that stay protected
+	KickoffProtectRadius = 23.7, -- studs from the centre that stay protected
+	ShieldVisualRadius = 23.7,
 	MatchOverSeconds = 6,
 
 	-- PROVISIONAL (O-08): Blue starts; conceding team restarts; alternate each match.
@@ -175,7 +185,7 @@ Config.Bots = {
 Config.Lobby = {
 	Speed = 18,
 	Bounds = { MinX = -46, MaxX = 46, MinZ = -28, MaxZ = 40 },
-	Spawn = { x = 0, z = 16 },
+	Spawn = { x = 0, z = 6 },
 	BackSpawn = { x = 0, z = -21 },
 	-- Walking into the glowing doorway triggers the transition to the hall.
 	Portal = { x = 0, z = -29, HalfWidth = 6.5, TriggerZ = -25.5 },
@@ -216,11 +226,11 @@ Config.Formation = {
 -- attacking direction (positive = forward), so Blue starts behind the centre
 -- at -X and Red at +X.
 Config.FormationReset = {
-	{ x = 8.5, z = 6 }, -- slot 1: restart taker, pulled back outside the shield and off the centre line so the ball stays visible in the third-person camera
-	{ x = -5, z = -8 }, -- slot 2: advanced forward (outside the shield)
-	{ x = 14, z = 8 }, -- slot 3: deep cover
-	{ x = -14, z = 10 }, -- slot 4: wide outlet
-	{ x = 9, z = -4 }, -- slot 5: central link
+	{ x = 28.7, z = 0 }, -- slot 1: restart taker, centre line behind the ball (Reference 15 preview)
+	{ x = 16, z = -26 }, -- slot 2: advanced forward (outside the shield)
+	{ x = 29, z = 18 }, -- slot 3: deep cover
+	{ x = -26, z = 22 }, -- slot 4: wide outlet
+	{ x = 20, z = -20 }, -- slot 5: central link
 }
 
 -- Runtime/visual limits

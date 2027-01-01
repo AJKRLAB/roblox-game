@@ -1,15 +1,15 @@
 # BALL HUNT — Implementation Plan
 
 > Complete development plan for the UPDATED specification (`BALL_HUNT_Master_Development_Specification_UPDATED.pdf`, 16 pages, six visual references, §15 Goal Celebration & Kickoff Reset) and the master prompt's Phases 0–11.
-> Status words: **DONE** / **PARTIAL** / **NOT RUN** / **BLOCKED**. Nothing counts as done without a recorded check (`QA_CHECKLIST.md`). Newest audit: 2026-12-27 Session 4 (`PROJECT_STATUS.md`).
+> Status words: **DONE** / **PARTIAL** / **NOT RUN** / **BLOCKED**. Nothing counts as done without a recorded check (`QA_CHECKLIST.md`). Newest audit: 2027-01-01 Session 5 (`PROJECT_STATUS.md`).
 > Another AI agent: read `AI_HANDOVER.md`, `PROJECT_STATUS.md` and this file before changing anything.
 
 ## 0. Current audit summary (feeds every phase below)
 
-- **Verified now (2026-12-27 Session 4):** 27 source modules; syntax 27/27 clean; Lune **115 passed / 0 failed**; `scripts/build.ps1` → `build/BALL_HUNT.rbxlx` **511,597 bytes**, SHA-256 `77388DAF2478DAC686BC4BE44AEBBDAF0A3250D2AE17E1BE9DCC31767012552B`; Studio Play Solo single-client flow verified on that build (menu → lobby → hall → 1v1 queue → match HUD → goal overlay → result → **Replay click verified** → auto-return lobby; Settings/Profile panels opened + captured; 3241 world instances).
-- **Works:** server-authoritative rules, all 5 modes, matchmaking + bot backfill, goal celebration + kickoff reset logic, full flow wiring incl. auto-return, loading screen, Replay button + remote + handler (click verified), Settings/Profile panel layout, sprite pipeline with pixel fallback, rebuilt menu/lobby/hall/HUD/goal overlay/result visuals (second fidelity pass), PC + touch input code.
-- **Main remaining gap:** runtime verification — Back to Lobby click, Settings toggles, multi-client M1–M7, mobile D2–D4, profiling P1, owner publish U1–U3; plus optional visual refinement (shield ring/dome colour, hall backdrop, stadium perimeter, backdrop foreground, trails) and stale preview re-captures (`p3_hall_queued`, `p7_result`).
-- **Weighted state:** ≈89% implemented · ≈68% verified. Previews in `docs/previews/`; approval pending.
+- **Verified now (2027-01-01 Session 5 final build):** syntax 29/29 clean; enum allow-list 29/29 clean; Lune **144 passed / 0 failed**; `scripts/build.ps1` → `build/BALL_HUNT.rbxlx` **516,415 bytes**, SHA-256 `8A30EED54FD44F2EABA43579EB12CC26F5C63F006CFE4E978A28550E5ECD9BB4`; Studio Play Solo single-client flow verified on that build (menu → Settings toggles + Profile → lobby with ambient cats → hall + queued state → 1v1 → match HUD → goal overlay with cyan ring/dome and visible timer → result → **Back to Lobby click verified**; Replay click verified Session 4; 3249 world instances; all 9 previews refreshed).
+- **Works:** server-authoritative rules, all 5 modes, matchmaking + bot backfill, goal celebration + kickoff reset logic (23.7-stud circle, new reset formation, set-piece camera), full flow wiring incl. auto-return, loading screen, Replay button + remote + handler (click verified S4), Back to Lobby (click verified S5), Settings toggles + Profile panel, sprite pipeline with pixel fallback, rebuilt menu/lobby/hall/HUD/goal overlay/result visuals (Session 5 fidelity pass), PC + touch input code.
+- **Main remaining gap:** runtime verification — individual right-drag/Space/E (K-16), multi-client M1–M7, mobile D2–D4, profiling P1, owner publish U1–U3; plus optional visual refinement (stadium perimeter, hall backdrop depth, backdrop foreground, trails) and human playtest of 23.7-stud reset circle (K-21).
+- **Weighted state:** ≈91% implemented · ≈71% verified. Previews in `docs/previews/`; approval pending.
 
 ---
 
@@ -19,7 +19,7 @@
 |---|---|---|---|
 | 0.1 | Read the whole UPDATED PDF: 16 pages of text + all embedded images (logo p.1/14, Ref 1–5 pp.9–13, §15 preview p.16) | DONE | extracted text + 8 PNGs inspected; Session 4 re-compared previews vs refs |
 | 0.2 | Inspect repository, scripts, tests, docs, builds, Studio evidence | DONE | 27 `.luau` source files, 10 specs, `docs/previews/`, `docs/media/` |
-| 0.3 | Re-run automated checks and build independently | DONE | Lune 115/115; Rojo 511,597 bytes `77388DAF…012552B` (Session 4) |
+| 0.3 | Re-run automated checks and build independently | DONE | Lune 144/144 (29 compile + 29 enum + 86 logic); Rojo 516,415 bytes `8A30EED5…D9BB4` (Session 5) |
 | 0.4 | Identify done / partial / missing / broken vs the brief | DONE | `PROJECT_STATUS.md` §3–§5 |
 | 0.5 | Backup before changes | DONE | tag `backup-pre-reference-upgrade-20261226`; `backups/BALL_HUNT_studio_saved_20261226_pre_reference_upgrade.rbxlx`; `backups/BALL_HUNT_source_build_463265_20261226_pre_reference_upgrade.rbxlx`; older `pre_goal_reset` backup kept |
 
@@ -27,8 +27,8 @@
 
 | # | Task | Status | Files |
 |---|---|---|---|
-| 1.1 | Refresh the seven mandatory docs | DONE (Session 4) | `MASTER_PLAN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`, `PROJECT_STATUS.md`, `TECHNICAL_DOCUMENTATION.md`, `QA_CHECKLIST.md`, `AI_HANDOVER.md` |
-| 1.2 | Update supporting docs | DONE (Session 4) | `KNOWN_ISSUES.md`, `README.md`, `docs/previews/README.md` |
+| 1.1 | Refresh the seven mandatory docs | DONE (Session 5) | `MASTER_PLAN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`, `PROJECT_STATUS.md`, `TECHNICAL_DOCUMENTATION.md`, `QA_CHECKLIST.md`, `AI_HANDOVER.md` |
+| 1.2 | Update supporting docs | DONE (Session 5) | `KNOWN_ISSUES.md`, `README.md`, `docs/previews/README.md` |
 | 1.3 | Record every task/result continuously | ONGOING | `PROGRESS_LOG.md` |
 
 ## Phase 2 — Foundation and technical blockers — **PARTIAL** (core works; publish check remains)
@@ -38,23 +38,25 @@
 | 2.1 | Reproducible build + tests (Rojo/Lune) | P0 | DONE | `scripts/test.ps1` green; `scripts/build.ps1` produces a loadable place |
 | 2.2 | Published-place sprite fallback (no "B" square) | P0 | DONE in code + forced-fallback Studio check (2026-12-25) | live place check after owner republish (Phase 10) |
 | 2.3 | Replay / Play Again on the end screen | P1 | **DONE — click verified 2026-12-27 Session 4** | UI button + `Replay` remote + server handler; repeated Replay clicks produced successive `match started mode=1v1 players=1` log lines |
+| 2.3b | Back to Lobby on the end screen | P1 | **DONE — click verified 2027-01-01 Session 5** | Result frame "auto in 6s" → click BACK TO LOBBY → lobby in 1.4 s; `docs/media/session5_back_to_lobby_before/after.png` |
 | 2.4 | Client loading feedback while remotes/state load | P2 | **DONE (code + seen)** | Navy `BallHuntLoading` screen with animated "Loading…" until first State; disabled on every State; boot error still works |
 | 2.5 | Build drift guard (docs quote built size; on-disk build may be Studio-saved) | P2 | DONE (documented + backed up) | always rebuild to `build/BALL_HUNT.rbxlx` with `scripts/build.ps1`; Studio-saved copies go to `backups/` before rebuild |
 | 2.6 | Keep one-match-room limitation (accepted D-07) and hidden Shop (D-10) documented | P2 | DONE | not shown as fake functionality; "Stadium busy" state explained in `KNOWN_ISSUES.md` |
+| 2.7 | Guard against invalid Roblox enum members at test time | P2 | DONE Session 5 | `tests/run.luau` `Enum.<Type>.<Item>` allow-list check, 29/29 clean |
 
-## Phase 3 — Visual previews and design approval — **PARTIAL — previews refreshed 2026-12-27 Session 4, approval pending**
+## Phase 3 — Visual previews and design approval — **PARTIAL — all 9 previews refreshed 2027-01-01 Session 5, approval pending**
 
 Approval protocol (PDF §9, 10-minute rule): for each screen — (1) produce preview PNG in `docs/previews/`, (2) state which reference(s) it follows and what changes, (3) ask the owner, (4) wait up to 10 minutes while continuing independent work, (5) if no reply, implement only the closest faithful interpretation of the references (never a new design), (6) log date/time, preview path, references, response/timeout, decision and status in `PROGRESS_LOG.md`.
 
 | # | Preview | Reference(s) | Depends on | Status |
 |---|---|---|---|---|
-| P1 | Main menu (+ Settings, Profile panels) | Ref 5 top-left, Ref 6 logo | Phase 0 | DONE preview (`p1_main_menu.png`, `p1b_settings.png`, `p1c_profile.png`); built + seen in Studio; approval pending |
+| P1 | Main menu (+ Settings, Profile panels) | Ref 5 top-left, Ref 6 logo | Phase 0 | DONE preview (`p1_main_menu.png` cats fully visible, `p1b_settings.png`, `p1c_profile.png` — all refreshed Session 5); built + seen in Studio; toggles clicked; approval pending |
 | P2 | Waiting lobby | Ref 5 top-right | P1 style tokens | DONE preview (`p2_lobby.png`); built + seen; approval pending |
-| P3 | Mode selection / hall | Ref 5 bottom-left | P2 | DONE preview (`p3_hall.png` current build, `p3_hall_queued.png` Session 3); built + seen; backdrop refinement optional |
-| P4 | Arena / stadium + in-match HUD (scoreboard, timer, buttons) | Ref 3, Ref 5 bottom-right, Ref 1 HUD | P3 | DONE preview (`p4_match_hud.png`); built + seen; stadium perimeter still lighter than Ref 3; shield ring colour open |
+| P3 | Mode selection / hall | Ref 5 bottom-left | P2 | DONE preview (`p3_hall.png`, `p3_hall_queued.png` both refreshed Session 5); royal-blue cyan-edged cards, brighter hall frames; backdrop depth refinement optional |
+| P4 | Arena / stadium + in-match HUD (scoreboard, timer, buttons) | Ref 3, Ref 5 bottom-right, Ref 1 HUD | P3 | DONE preview (`p4_match_hud.png` refreshed Session 5, timer clear); built + seen; stadium perimeter still lighter than Ref 3 |
 | P5 | Mobile controls (landscape + portrait) | Ref 5, §15 preview | P4 | NOT RUN — code exists, no device capture |
-| P6 | Goal Celebration & Kickoff Reset overlay + shield | §15 preview (p.16), Ref 4 | P4 | DONE preview (`p6_goal_overlay.png`); built + seen; shield ring reads white (gap); approval pending |
-| P7 | End-of-match / result screen | Ref 4/5 style, spec §4 step 6 | P4 | DONE preview (`p7_result.png` Session 3 capture); built + seen; Replay click verified Session 4; recapture optional |
+| P6 | Goal Celebration & Kickoff Reset overlay + shield | §15 preview (p.16), Ref 4 | P4 | DONE preview (`p6_goal_overlay.png` refreshed Session 5: cyan ring + flattened cyan dome, timer clear, reset-shot camera); approval pending |
+| P7 | End-of-match / result screen | Ref 4/5 style, spec §4 step 6 | P4 | DONE preview (`p7_result.png` refreshed Session 5); Replay click verified S4, Back to Lobby click verified S5 |
 | P8 | Cat sprite / animation / effects refinements | Ref 1, Ref 4 | P1 | PARTIAL preview — cat faces/paw/ball icons/star burst in tree; larger billboards; trails and expression rows pending |
 
 Acceptance for the phase: each preview exists as a PNG; mapping to references written; owner response or 10-minute timeout recorded in `PROGRESS_LOG.md`; no irreversible visual decision made inside the wait window.
@@ -63,10 +65,10 @@ Acceptance for the phase: each preview exists as a PNG; mapping to references wr
 
 | # | Task | Priority | Status | Acceptance criteria |
 |---|---|---|---|---|
-| 4.1 | Logo & main-menu scene: blue "BALL" + yellow→orange "HUNT" pixel lettering with paws, bright sky/stadium backdrop, big cats, orange Play pill + orange-accent Settings/Profile (Shop hidden) | P0 | DONE preview `p1_main_menu.png` | Seen in Studio 2026-12-27 Session 4; backdrop foreground still sparser than Ref 6 |
-| 4.2 | Lobby plaza rebuild: pastel plaza (richer palette), cherry-blossom trees, paw banners, glowing PLAY portal, BALL HUNT billboard, waiting-players pill, local cat | P0 | DONE preview `p2_lobby.png` | Seen in Studio 2026-12-27 Session 4; portal trigger unchanged |
-| 4.3 | Hall rebuild: clean navy hall overlay, 5 brighter cards, red Back; no overlapping 3D signage | P0 | PARTIAL — overlay DONE (`p3_hall.png`), 3D hall backdrop minimal navy stripes | No overlap confirmed; window/neon architecture behind overlay still light |
-| 4.4 | Stadium rework: saturated green checker pitch, sky/clouds, goals/nets, six-tier stands/crowd, trees, blue paw banners on white poles, tall floodlights, closer camera (15.5/11/30) | P0 | PARTIAL — improved | Seen 2026-12-27 Session 4; perimeter fence/blossoms/crowd detail thinner than Ref 3 |
+| 4.1 | Logo & main-menu scene: blue "BALL" + yellow→orange "HUNT" pixel lettering with paws, bright sky/stadium backdrop, big cats fully visible, green Play + blue Settings/Profile (Shop hidden) | P0 | DONE preview `p1_main_menu.png` | Seen in Studio 2027-01-01 Session 5 (paws included); backdrop foreground still sparser than Ref 6 |
+| 4.2 | Lobby plaza rebuild: pastel plaza (richer palette), cherry-blossom trees, paw banners, glowing PLAY portal, BALL HUNT billboard, waiting-players pill, local cat + ambient plaza cats | P0 | DONE preview `p2_lobby.png` | Seen in Studio Session 5 (spawn z=6, 5 ambient cats); portal trigger unchanged |
+| 4.3 | Hall rebuild: navy hall header, 5 royal-blue cyan-edged cards, red Back; no overlapping 3D signage; brighter hall frames/windows | P0 | PARTIAL — overlay DONE (`p3_hall.png`), 3D hall backdrop still simpler than Ref 5 | No overlap confirmed; hall backdrop depth still optional refinement |
+| 4.4 | Stadium rework: saturated green checker pitch, smooth 48-seg centre circle, sky/clouds, goals/nets, six-tier stands/crowd, trees, blue paw banners on white poles, tall floodlights, closer camera (15.5/11/30) | P0 | PARTIAL — improved | Seen Session 5; perimeter fence/blossoms/crowd detail thinner than Ref 3 |
 | 4.5 | Cat/ball sprites/icons: big eyes, open mouth, orange-red palette, full animation rows, paw/ball icons, larger billboards (0.095 / 0.10 studs per px) | P1 | PARTIAL | New icons in `SpriteData.luau` (2500 lines); face/paw/ball seen in Studio; full row audit + trails pending |
 | 4.6 | Effects: star bursts, confetti, floating labels, countdown ticks, sounds; carrier swirl trails | P1 | PARTIAL | `Effects:starBurst()` added; confetti/ticks seen; swirl trails not implemented/seen |
 
@@ -74,25 +76,26 @@ Acceptance for the phase: each preview exists as a PNG; mapping to references wr
 
 | # | Task | Priority | Status | Acceptance criteria |
 |---|---|---|---|---|
-| 5.1 | Core rules: movement, possession, pass/catch/intercept, steal, kick, scoring, timer, OOB clamp, phases, rematch | P0 | DONE (unit) | 115/115 Lune checks |
+| 5.1 | Core rules: movement, possession, pass/catch/intercept, steal, kick, scoring, timer, OOB clamp, phases, rematch | P0 | DONE (unit) | 144/144 Lune checks (29 compile + 29 enum + 86 logic) |
 | 5.2 | Goal Celebration & Kickoff Reset logic (§15) | P0 | DONE (unit + Play Solo) | `spec_goal_reset.luau` 5 cases PASS; Play Solo evidence `docs/media/stage3_9/stage10_*.png` |
 | 5.3 | All five modes 1v1–5v5 (queue + reset spacing + bots) | P0 | DONE (unit) | `spec_matchmaking`, `spec_goal_reset`, bot matches PASS |
-| 5.4 | Replay flow & result→lobby | P1 | PARTIAL — Replay click VERIFIED Session 4; Back to Lobby click NOT RUN | result overlay Replay starts fresh matches cleanly; click Back to Lobby in Studio + Local Server |
+| 5.4 | Replay flow & result→lobby | P1 | DONE single-client — Replay click VERIFIED Session 4; Back to Lobby click VERIFIED Session 5 | result overlay Replay starts fresh matches cleanly; Back to Lobby returns to lobby; still test in Local Server M7 |
 | 5.5 | Multi-client Local Server M1–M7 (see `QA_CHECKLIST.md`) | P0 | **NOT RUN** | two clients see each other, balanced teams, same GOAL!/countdown/shield/score once, disconnect during reset, late join, result→lobby |
 | 5.6 | Edge-case audit: duplicate scoring, early interaction, teleport/patch exploit, ball loss/duplication, server restart safety | P0 | PARTIAL (unit-tested basics) | explicit tests + code review notes; add tests for any uncovered exploit |
 | 5.7 | Latency check: server timing vs client countdown with simulated lag | P1 | NOT RUN | countdown uses snapshot remaining only; no local timers; test recorded |
 | 5.8 | Team assignment & balancing in live multi-client; spectator overflow | P1 | PARTIAL (logic tested) | observed in Local Server run |
+| 5.9 | Kickoff reset tuning after Session 5 change (23.7-stud protect radius, new FormationReset spots) | P1 | PARTIAL (unit tests pass; not human-playtested) | playtest pacing/spacing (K-21) |
 
-## Phase 6 — Menus, HUD and responsive controls — **PARTIAL — desktop rebuild DONE (Session 4), responsive validation NOT RUN**
+## Phase 6 - Menus, HUD and responsive controls - **PARTIAL - desktop rebuild DONE (Session 5), responsive validation NOT RUN**
 
 | # | Task | Priority | Status | Acceptance criteria |
 |---|---|---|---|---|
-| 6.1 | Main menu rebuild per P1 (orange Play, orange-accent Settings/Profile, big cats, tagline, pixel logo, no watermark); Settings/Profile panels | P0 | DONE desktop (`p1_main_menu.png`, `p1b_settings.png`, `p1c_profile.png`); toggles not clicked | Studio screenshot vs Ref 5; all three buttons work; panels styled to same navy system (open/close verified) |
-| 6.2 | Hall overlay: navy trophy header "Select Match Mode", 5 brighter bordered cards (1v1–5v5 with cat icons), queue count / JOIN/LEAVE state, red Back | P0 | DONE desktop (`p3_hall.png`; `p3_hall_queued.png` Session 3) | Studio screenshot; portrait = vertical list unverified |
-| 6.3 | HUD scoreboard/timer: blue-left / red-right split with "Blue"/"Red" + cat faces + navy score pill, centred separate timer capsule (`mm:ss`, mode hidden) | P0 | DONE desktop (`p4_match_hud.png`) | readable on phone landscape/portrait unverified |
+| 6.1 | Main menu rebuild per P1 (green Play, blue Settings/Profile, big cats fully visible, tagline, pixel logo, no watermark); Settings/Profile panels | P0 | DONE desktop (`p1_main_menu.png`, `p1b_settings.png`, `p1c_profile.png` refreshed Session 5); toggles clicked and labels change | Studio screenshot vs Ref 5; all three buttons work; panels open/close; Sound + Camera toggles verified |
+| 6.2 | Hall overlay: navy trophy header "Select Match Mode", 5 royal-blue cyan-edged cards (1v1–5v5 with cat icons), queue count / JOIN/LEAVE state, red Back | P0 | DONE desktop (`p3_hall.png`; `p3_hall_queued.png` both Session 5) | Studio screenshot; portrait = vertical list unverified |
+| 6.3 | HUD scoreboard/timer: blue-left / red-right split with "Blue"/"Red" + cat faces + navy score pill, centred separate timer capsule (`mm:ss`, mode hidden, 128×28) | P0 | DONE desktop (`p4_match_hud.png`, Session 5; timer visible during GOAL!) | readable on phone landscape/portrait unverified |
 | 6.4 | Action buttons: darker teal PASS with paw icon left, larger KICK with rugby-ball icon right, inner rim; touch captions hidden; joystick styling | P0 | DONE desktop; touch/joystick runtime unverified | buttons work with mouse/touch; no overlap with Roblox top bar/notches |
-| 6.5 | Goal overlay visuals per P6 (see Phase 7) | P0 | DONE desktop (`p6_goal_overlay.png`) | gold/orange GOAL! + blue streaks + navy paw chips; shield ring colour gap |
-| 6.6 | Result screen per P7: winner, final score, team faces, padded Replay + Back to Lobby, auto countdown (6 s) | P1 | DONE desktop (`p7_result.png` Session 3); Replay click verified Session 4; Back click unverified | both buttons work; clean on phone; screenshot evidence |
+| 6.5 | Goal overlay visuals per P6 (see Phase 7) | P0 | DONE desktop (`p6_goal_overlay.png` Session 5) | gold/orange GOAL! + blue streaks + navy paw chips + cyan ring/dome, timer clear |
+| 6.6 | Result screen per P7: winner, final score, team faces, padded Replay + Back to Lobby, auto countdown (6 s) | P1 | DONE desktop (`p7_result.png` Session 5); Replay click verified S4; Back click verified S5 | both buttons work; clean on phone; screenshot evidence |
 | 6.7 | Responsive validation: 1280×720, 21:9, 4:3, phone landscape, phone portrait, tablet | P0 | NOT RUN | Studio Device screenshots; no overlap/clipping; safe areas respected |
 | 6.8 | PC control documentation in-game (hint bar) and README | P2 | DONE (hint bar exists) | matches actual bindings (WASD/arrows, Space Pass, E Kick, right-drag camera) |
 
@@ -101,7 +104,7 @@ Acceptance for the phase: each preview exists as a PNG; mapping to references wr
 | # | Task | Priority | Status | Acceptance criteria |
 |---|---|---|---|---|
 | 7.1 | Server flow + tests (see 5.2) | P0 | DONE | 5 spec cases + Play Solo sequence PASS |
-| 7.2 | Visual rebuild to §15 preview: yellow/orange "GOAL!" wordmark + blue streak fan, flanking navy paw chips, top-right "Goal! <Team> Scored!" toast (PlayerList suppressed), cyan circular ring/dome shield, cyan "3s" clock capsule + "No one can reach the ball!" clear of the cat, split scoreboard updating | P0 | DONE desktop (`p6_goal_overlay.png`) — shield outer ring reads white dashed; approval pending | Studio frames compared to page 16 preview |
+| 7.2 | Visual rebuild to §15 preview: yellow/orange "GOAL!" wordmark + blue streak fan, flanking navy paw chips, top-right "Goal! <Team> Scored!" toast, cyan circular ring/dome shield, cyan clock capsule + "No one can reach the ball!" clear of the cat, timer not covered, reset-shot camera, split scoreboard updating | P0 | DONE desktop (`p6_goal_overlay.png` Session 5) — cyan ring + flattened cyan dome visible; approval pending | Studio frames compared to page 16 preview |
 | 7.3 | Server-authority assertions for §15 (award once, lock, ball centre, no pass/kick/steal/score during reset, teleport push-out, formation spacing 1v1–5v5, auto-resume, conceding team restarts, match-ending goal skips reset, roster changes) | P0 | DONE (tests) | `spec_goal_reset.luau` + `spec_rules/kick/bots/config` PASS |
 | 7.4 | Multi-client sync of GOAL!, countdown, shield, reset, resume | P0 | NOT RUN | both clients show same second/transition; score increments once; recorded in `QA_CHECKLIST.md` M3–M6 |
 | 7.5 | Leave/rejoin/respawn during reset (bot takeover keeps restart; late join stays outside circle) | P0 | PARTIAL (unit-tested; runtime NOT RUN) | Local Server test M5/M6 PASS |
@@ -112,7 +115,7 @@ Acceptance for the phase: each preview exists as a PNG; mapping to references wr
 | # | Task | Priority | Status | Acceptance criteria |
 |---|---|---|---|---|
 | 8.1 | Studio profile of a full match (MicroProfiler/frame time, Memory, Network), PC + emulated phone | P0 | **NOT RUN** | numbers recorded in `QA_CHECKLIST.md` §7 / `PROGRESS_LOG.md` |
-| 8.2 | Optimize hot spots found: world instance count (3241 now), sprite pixel-frame counts, shield/transparency layers, effects pooling, snapshot size/rate (20 Hz) | P1 | TODO | before/after metrics; no visual regressions |
+| 8.2 | Optimize hot spots found: world instance count (3249 now), sprite pixel-frame counts, shield/transparency layers, effects pooling, snapshot size/rate (20 Hz) | P1 | TODO | before/after metrics; no visual regressions |
 | 8.3 | Fix all bugs from QA phases; Output free of game script errors | P0 | TODO | clean Studio Output logs attached to QA results; `KNOWN_ISSUES.md` updated |
 | 8.4 | Never promise "zero lag" — report measured results only | — | POLICY | — |
 
@@ -142,8 +145,8 @@ Acceptance for the phase: each preview exists as a PNG; mapping to references wr
 
 ## Exact next task (start here)
 
-1. **Studio Play Solo quick verification** on the 511,597-byte build: click BACK TO LOBBY, click Settings toggles / Sound row, press Space/E + right-drag orbit. Log in `PROGRESS_LOG.md` + `QA_CHECKLIST.md`.
-2. **Owner response on `docs/previews/`** (approve/revisions) → apply revisions + log; optional visual refinements (shield ring/dome colour, hall backdrop windows/neon, stadium perimeter fence/blossoms, backdrop foreground, carrier swirl trails); recapture `p3_hall_queued.png` + `p7_result.png`.
+1. **Studio Play Solo quick verification** on the 516,415-byte build: individually confirm right-drag camera orbit, Space pass, E kick (K-16). Log in `PROGRESS_LOG.md` + `QA_CHECKLIST.md`.
+2. **Owner response on refreshed `docs/previews/`** (approve/revisions) → apply revisions + log; optional visual refinements (stadium perimeter fence/blossoms, hall backdrop depth, backdrop foreground, carrier swirl trails); human playtest of 23.7-stud reset circle (K-21).
 3. Then Phase 5.5 multi-client Local Server M1–M7, Phase 9.2 Device D2–D4, Phase 8 profiling P1, Phase 10 owner publish U1–U3.
 
 ## Risks and dependencies
@@ -154,6 +157,6 @@ Acceptance for the phase: each preview exists as a PNG; mapping to references wr
 | Studio UI automation is flaky | slow evidence capture | keep temp PowerShell helpers (`%TEMP%\opencode\*.ps1`) outside repo; verify each capture manually; keep a manual checklist too |
 | EditableImage blocked in published places | fallback path is used | already fixed + tested with forced fallback; pixel renderer must stay in sync with sprite changes |
 | Owner-only publish | cannot complete live verification | document exact publish steps in `AI_HANDOVER.md`; never claim live success without evidence |
-| Performance unknown until profiling | may need rework | profile before and after visual upgrades; world is now 3241 instances — keep part counts and transparency layers low |
+| Performance unknown until profiling | may need rework | profile before and after visual upgrades; world is now 3249 instances — keep part counts and transparency layers low |
 | One match room at a time | other queues wait | accepted (D-07); clear "Stadium busy" UI text |
-| Visual changes break logic tests | regression | after each change run `scripts/test.ps1` (115 checks) and rebuild with `scripts/build.ps1` |
+| Visual changes break logic tests | regression | after each change run `scripts/test.ps1` (144 checks) and rebuild with `scripts/build.ps1` |

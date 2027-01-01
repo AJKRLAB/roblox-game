@@ -59,14 +59,14 @@ local C = {
 	standB = Color3.fromRGB(88, 108, 186),
 	standLip = Color3.fromRGB(156, 176, 236),
 	-- Hall.
-	hallFloorGrout = Color3.fromRGB(58, 62, 118),
-	hallTileA = Color3.fromRGB(150, 152, 212),
-	hallTileB = Color3.fromRGB(132, 136, 198),
-	hallWall = Color3.fromRGB(14, 26, 66),
-	hallWainscot = Color3.fromRGB(22, 42, 104),
-	hallFrame = Color3.fromRGB(36, 86, 226),
-	hallFrameDeep = Color3.fromRGB(22, 52, 160),
-	hallPane = Color3.fromRGB(8, 16, 46),
+	hallFloorGrout = Color3.fromRGB(44, 50, 112),
+	hallTileA = Color3.fromRGB(122, 130, 210),
+	hallTileB = Color3.fromRGB(104, 112, 194),
+	hallWall = Color3.fromRGB(20, 40, 104),
+	hallWainscot = Color3.fromRGB(30, 62, 150),
+	hallFrame = Color3.fromRGB(52, 112, 248),
+	hallFrameDeep = Color3.fromRGB(30, 70, 196),
+	hallPane = Color3.fromRGB(10, 22, 64),
 	mint = Color3.fromRGB(150, 244, 190),
 }
 
@@ -179,11 +179,12 @@ local function buildLobby(root: Instance, cfg: any)
 	tileFloor(f, "PlazaTile", -45, 45, -36, 45, 9, 0.24, 0, C.tileA, C.tileB, ox, oz)
 	block(f, "GardenLeft", Vector3.new(13, 0.34, 84), Vector3.new(ox - 52.5, 0.08, oz + 4.5), C.grass)
 	block(f, "GardenRight", Vector3.new(13, 0.34, 84), Vector3.new(ox + 52.5, 0.08, oz + 4.5), C.grass)
-	-- Soft inlaid landing circle at the spawn point (z = 16).
-	disc(f, "SpawnInlay", 4.8, 0.03, Vector3.new(ox, 0.012, oz + 16), C.royalLight, nil, 0.35)
-	disc(f, "SpawnInlayCore", 3.9, 0.036, Vector3.new(ox, 0.016, oz + 16), C.tileA, nil, 0.1)
-	block(f, "InlayX", Vector3.new(7.2, 0.04, 0.3), Vector3.new(ox, 0.02, oz + 16), C.white, nil, 0.35)
-	block(f, "InlayZ", Vector3.new(0.3, 0.04, 7.2), Vector3.new(ox, 0.02, oz + 16), C.white, nil, 0.35)
+	-- Soft inlaid landing circle at the spawn point.
+	local spawnZ = oz + (cfg.Lobby and cfg.Lobby.Spawn and cfg.Lobby.Spawn.z or 6)
+	disc(f, "SpawnInlay", 4.8, 0.03, Vector3.new(ox, 0.012, spawnZ), C.royalLight, nil, 0.35)
+	disc(f, "SpawnInlayCore", 3.9, 0.036, Vector3.new(ox, 0.016, spawnZ), C.tileA, nil, 0.1)
+	block(f, "InlayX", Vector3.new(7.2, 0.04, 0.3), Vector3.new(ox, 0.02, spawnZ), C.white, nil, 0.35)
+	block(f, "InlayZ", Vector3.new(0.3, 0.04, 7.2), Vector3.new(ox, 0.02, spawnZ), C.white, nil, 0.35)
 
 	-- ------------------------------------------------------------- fences ----
 	-- White picket fences around the plaza (sides + back + front beside the

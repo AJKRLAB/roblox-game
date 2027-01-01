@@ -78,7 +78,98 @@ function WorldRenderer.new(callbacks: { [string]: any }?)
 	self.ballHop = 0
 	self.shield = nil
 	self.shieldActive = false
+	self.ambient = nil
 	return self
+end
+
+-- Decorative plaza cats (Reference 5 top-right shows several blue and red cats
+-- milling around the lobby). Purely client-side scenery: they have no name
+-- tags, never block anything and only exist while the local player is in the
+-- lobby (hidden in the hall / match).
+local AMBIENT_CATS = {
+	{ x = -21, z = -5, team = "Red", phase = 0.0, radius = 3.0 },
+	{ x = -9, z = -13, team = "Blue", phase = 1.3, radius = 2.6 },
+	{ x = 12, z = -11, team = "Blue", phase = 2.1, radius = 3.0 },
+	{ x = 23, z = -4, team = "Red", phase = 3.4, radius = 2.5 },
+	{ x = 4, z = -19, team = "Red", phase = 4.6, radius = 2.0 },
+}
+
+function WorldRenderer:_clearAmbient()
+	if not self.ambient then
+		return
+	end
+	for _, a in ipairs(self.ambient) do
+		a.entity:destroy()
+	end
+	self.ambient = nil
+end
+
+function WorldRenderer:_ensureAmbient()
+	if self.ambient then
+		return
+	end
+	local list = {}
+	for _, def in ipairs(AMBIENT_CATS) do
+		local entity = SpriteEntity.new("cat", {
+			team = def.team,
+			name = "LobbyCat_" .. def.team,
+			parent = workspace,
+		})
+		list[#list + 1] = {
+			entity = entity,
+			team = def.team,
+			baseX = def.x,
+			baseZ = def.z,
+			phase = def.phase,
+			radius = def.radius,
+			x = def.x,
+			z = def.z,
+			px = def.x,
+			pz = def.z,
+			fx = 0,
+			fz = 1,
+			moving = nil,
+		}
+	end
+	self.ambient = list
+end
+
+function WorldRenderer:_updateAmbient(dt: number, camCFrame: CFrame)
+	local list = self.ambient
+	if not list then
+		return
+	end
+	local t = os.clock()
+	local camPos = camCFrame.Position
+	for _, a in ipairs(list) do
+		-- Slow figure-eight drift around the plaza with pauses at the turns.
+		local tx = a.baseX + math.cos(t * 0.22 + a.phase) * a.radius
+		local tz = a.baseZ + math.sin(t * 0.31 + a.phase * 1.7) * a.radius * 0.8
+		local dx, dz = tx - a.px, tz - a.pz
+		local step = math.min(1, dt * 1.6)
+		a.px += dx * step
+		a.pz += dz * step
+		local speed = math.sqrt(dx * dx + dz * dz)
+		local moving = speed > 0.06
+		if a.moving ~= moving then
+			a.moving = moving
+			a.entity:setMoving(moving)
+		end
+		if speed > 1e-4 then
+			a.fx = dx / speed
+			a.fz = dz / speed
+		end
+		local vx, vz = camPos.X - a.px, camPos.Z - a.pz
+		local vlen = math.sqrt(vx * vx + vz * vz)
+		local dot = 1
+		if vlen > 1e-3 then
+			dot = (a.fx * vx + a.fz * vz) / vlen
+		end
+		a.entity:setPosition(a.px, 0, a.pz)
+		a.entity:setFacingDot(dot)
+		a.entity:update(dt)
+		a.entity:faceCamera(camCFrame)
+	end
 end
 
 function WorldRenderer:destroyEntity(id: string)
@@ -127,6 +218,7 @@ end
 function WorldRenderer:clearAll()
 	self:clearEntities()
 	self:clearBall()
+	self:_clearAmbient()
 	self:updateGoalShield(false, nil)
 	self.zone = "none"
 end
@@ -173,18 +265,18 @@ function WorldRenderer:_ensureShield()
 	end
 	local segs = {}
 	for i = 1, SHIELD_SEGMENTS do
-		segs[i] = make("RingSegment", Enum.PartType.Block, Color3.fromRGB(0, 132, 214), Enum.Material.Neon)
+		segs[i] = make("RingSegment", Enum.PartType.Block, Color3.fromRGB(96, 230, 255), Enum.Material.Neon)
 	end
 	local inner = {}
 	for i = 1, SHIELD_INNER_SEGMENTS do
-		inner[i] = make("InnerSegment", Enum.PartType.Block, Color3.fromRGB(74, 204, 255), Enum.Material.Neon)
+		inner[i] = make("InnerSegment", Enum.PartType.Block, Color3.fromRGB(165, 240, 255), Enum.Material.Neon)
 	end
 	local paws = {}
 	for i = 1, #SHIELD_PAWS do
 		local pieces = {}
 		local names = { "Pad", "ToeA", "ToeB", "ToeC", "ToeD" }
 		for j = 1, #names do
-			pieces[j] = make("Paw" .. names[j], Enum.PartType.Cylinder, Color3.fromRGB(0, 150, 222), Enum.Material.Neon)
+			pieces[j] = make("Paw" .. names[j], Enum.PartType.Cylinder, Color3.fromRGB(120, 225, 255), Enum.Material.Neon)
 		end
 		paws[i] = pieces
 	end
@@ -194,9 +286,9 @@ function WorldRenderer:_ensureShield()
 		inner = inner,
 		paws = paws,
 		ring = segs[1],
-		pad = make("CentrePad", Enum.PartType.Cylinder, Color3.fromRGB(112, 228, 255), Enum.Material.Neon),
-		wall = make("Dome", Enum.PartType.Ball, Color3.fromRGB(50, 190, 255), Enum.Material.ForceField),
-		skin = make("DomeGlass", Enum.PartType.Ball, Color3.fromRGB(92, 214, 255), Enum.Material.Smooth),
+		pad = make("CentrePad", Enum.PartType.Cylinder, Color3.fromRGB(150, 236, 255), Enum.Material.Neon),
+		wall = make("Dome", Enum.PartType.Ball, Color3.fromRGB(70, 190, 255), Enum.Material.ForceField),
+		skin = make("DomeGlass", Enum.PartType.Ball, Color3.fromRGB(150, 236, 255), Enum.Material.SmoothPlastic),
 	}
 	self.shield = shield
 	return shield
@@ -227,17 +319,17 @@ function WorldRenderer:updateGoalShield(active: boolean, radius: number?)
 		return
 	end
 	local origin = Config.Arena.Origin
-	local r = math.max(2, radius or Config.Match.KickoffProtectRadius)
+	local r = math.max(2, math.min(radius or Config.Match.KickoffProtectRadius, Config.Match.ShieldVisualRadius or 6.2))
 	local d = r * 2
 	-- Outer ring of short blocks laid tangentially around the circle.
 	local segLen = (2 * math.pi * r / SHIELD_SEGMENTS) * 1.24
-	local segThick = math.clamp(r * 0.105, 0.34, 0.88)
-	local segH = math.clamp(r * 0.05, 0.16, 0.4)
+	local segThick = math.clamp(r * 0.105, 0.36, 2.0)
+	local segH = math.clamp(r * 0.055, 0.16, 1.0)
 	for i, seg in ipairs(shield.segs) do
 		local theta = (i - 1) / SHIELD_SEGMENTS * 2 * math.pi
 		local cx = origin.x + math.cos(theta) * r
 		local cz = origin.z + math.sin(theta) * r
-		local pos = Vector3.new(cx, origin.y + 0.22, cz)
+		local pos = Vector3.new(cx, origin.y + 0.26, cz)
 		local tangent = Vector3.new(-math.sin(theta), 0, math.cos(theta))
 		seg.Size = Vector3.new(segThick, segH, segLen)
 		seg.CFrame = CFrame.lookAt(pos, pos + tangent)
@@ -254,7 +346,7 @@ function WorldRenderer:updateGoalShield(active: boolean, radius: number?)
 		local tangent = Vector3.new(-math.sin(theta), 0, math.cos(theta))
 		seg.Size = Vector3.new(math.clamp(r * 0.05, 0.2, 0.5), segH * 0.7, innerLen)
 		seg.CFrame = CFrame.lookAt(pos, pos + tangent)
-		seg.Transparency = 0.22
+		seg.Transparency = 0.05
 	end
 	-- Four cyan paw prints flat on the floor inside the dome.
 	local ps = r * 0.085
@@ -281,16 +373,16 @@ function WorldRenderer:updateGoalShield(active: boolean, radius: number?)
 	shield.pad.Size = Vector3.new(0.1, d * 0.5, d * 0.5)
 	shield.pad.CFrame = CFrame.new(origin.x, origin.y + 0.07, origin.z) * CFrame.Angles(0, 0, math.rad(90))
 	shield.pad.Transparency = 0.55
-	-- Translucent ForceField dome: a sphere centred on the ground shows only
-	-- its upper hemisphere above the pitch.
-	shield.wall.Size = Vector3.new(d * 1.04, d * 1.1, d * 1.04)
+	-- Translucent ForceField dome: a shallow energy hemisphere on the ground
+	-- (Reference 15 preview: wide base ring, dome height ~= 0.8 x radius).
+	shield.wall.Size = Vector3.new(d * 1.02, d * 0.464, d * 1.02)
 	shield.wall.CFrame = CFrame.new(origin.x, origin.y + 0.02, origin.z)
-	shield.wall.Transparency = 0.68
+	shield.wall.Transparency = 0.22
 	-- Smooth translucent cyan glass shell over the ForceField gives the dome
 	-- a solid readable surface against the bright pitch.
-	shield.skin.Size = Vector3.new(d * 1.03, d * 1.09, d * 1.03)
+	shield.skin.Size = Vector3.new(d * 1.03, d * 0.472, d * 1.03)
 	shield.skin.CFrame = shield.wall.CFrame
-	shield.skin.Transparency = 0.6
+	shield.skin.Transparency = 0.58
 end
 
 function WorldRenderer:setZone(zone: string)
@@ -424,6 +516,9 @@ function WorldRenderer:applyLobbyState(phase: string, payload: any, selfId: stri
 	-- Only the plaza shows floating tags; the hall overlay and the match HUD
 	-- stay clean like the references.
 	self:setNameTagsEnabled(phase == "lobby")
+	if phase == "lobby" then
+		self:_ensureAmbient()
+	end
 end
 
 -- ---------------------------------------------------------------- match -----
@@ -571,8 +666,8 @@ function WorldRenderer:render(camCFrame: CFrame, dt: number)
 	if self.zone == "match" and self.shieldActive and self.shield then
 		local pulse = 0.5 + 0.5 * math.sin(os.clock() * 5.5)
 		self.shield.pad.Transparency = 0.45 + 0.12 * pulse
-		self.shield.wall.Transparency = 0.64 + 0.10 * pulse
-		self.shield.skin.Transparency = 0.56 + 0.08 * pulse
+		self.shield.wall.Transparency = 0.20 + 0.05 * pulse
+		self.shield.skin.Transparency = 0.54 + 0.06 * pulse
 	end
 
 	if self.zone == "match" and self.ballEntity then
@@ -595,6 +690,10 @@ function WorldRenderer:render(camCFrame: CFrame, dt: number)
 		if rec then
 			rec.entity:faceCamera(camCFrame)
 		end
+	end
+
+	if self.zone == "lobby" and self.ambient then
+		self:_updateAmbient(dt, camCFrame)
 	end
 end
 

@@ -3,6 +3,56 @@
 > Chronological record for the UPDATED specification work (2026-12-26 onward). Older history: `WORK_LOG.md`, `PROJECT_PROGRESS.md`.
 > Rule: record only what was actually done and observed. Newest session first.
 
+## 2026-12-28 edits / 2027-01-01 Session 5 — §15 preview fidelity pass (cyan shield/dome, reset-shot camera, goal overlay spacing, menu cats, brighter hall), enum check, Studio re-verification + Back to Lobby & Settings toggles verified
+
+### Starting state (found, not created this session)
+- HEAD `877a305` (Session 4) on branch `3d-redesign`. The working tree carried **uncommitted, undocumented** visual edits made 2026-12-28 (Config reset shot/radius, CameraController reset framing, WorldRenderer cyan shield, Hud goal overlay layout, MenuGui cats, ModeSelectGui cards, StadiumBuilder centre circle, tests enum check). Tests on that tree were 144 passed / 0 failed; build on disk was a Studio-saved copy (593,302 B, 12/28 15:43) that was not trustworthy for testing.
+- Session 5 (2027-01-01) finished those edits (goal overlay overlap fix, menu cats layout, lobby spawn/camera, ambient plaza cats, hall palette), rebuilt cleanly, re-ran Studio Play Solo, refreshed all previews and did a focused verification pass.
+
+### Source changes (final Session 5 tree)
+- `src/shared/Config.luau`: added `Camera.ResetShot = { Distance = 44.0, PitchDegrees = 16.5, TargetY = -2.4, FieldOfView = 68 }`; `Camera.Lobby` 18 / 8 / 23°; `Match.KickoffProtectRadius` 7.0 → **23.7** and `Match.ShieldVisualRadius = 23.7`; `FormationReset` moved to `{28.7, 0}, {16, -26}, {29, 18}, {-26, 22}, {20, -20}` (all > radius + 1 from centre); `Lobby.Spawn.z` 16 → 6.
+- `src/client/CameraController.luau`: `setResetShot(active)` locks the §15 p.16 set-piece framing on the centre ball/dome during `GoalCelebration` / `KickoffReset` (yaw behind the restart taker, ResetShot pitch/distance/TargetY/FOV, snap on enter).
+- `src/client/init.client.luau`: calls `camCtrl:setResetShot(snap.phase == "GoalCelebration" or snap.phase == "KickoffReset")` on each StateSync in a match.
+- `src/client/WorldRenderer.luau`: shield recoloured cyan — outer ring (96,230,255), inner ring (165,240,255), paw pads (120,225,255), centre pad (150,236,255), ForceField wall (70,190,255), `DomeGlass` skin (150,236,255) now `Enum.Material.SmoothPlastic`; dome flattened (wall d×0.464, skin d×0.472), wall transparency 0.22 (pulse 0.20+0.05), skin 0.58 (pulse 0.54+0.06), inner ring 0.05; ring thickness/height scales raised. Added 5 client-only ambient plaza cats (`AMBIENT_CATS`, no name tags, drift in lobby, hidden/cleared in hall/match).
+- `src/client/Hud.luau`: score pill `barTop = 8` (no safeTop offset); timer capsule `128×28` at bottom `-6s`, timer TextSize 24; GOAL banner `min(vw-24, 760*gk*s) × 150*gk*s` at `barY = barTop + barH + capH + 4s` (was overlapping the timer); flanking paw chips at `banW*0.22 + 8s`; reset chip `chipY = banY + banH + 8*gk*s`.
+- `src/client/MenuGui.luau`: `logoBox` y 26 → 18; `catsBox` (62, 322) 680×336 with Blue cat at (0,0) 330×336 and Red cat at (320,0) 330×336 so paws are fully visible; `buttonsBox` (852, 156) 376×344; Play 376×112, Settings/Profile 376×94, fonts 56/46/46.
+- `src/client/ModeSelectGui.luau`: royal-blue glass cards with cyan border — CARD_TOP (58,128,255), CARD_MID (30,84,214), CARD_BOTTOM (14,42,142); NEON_FRAME (104,220,255); DIM_TEXT (216,232,255).
+- `src/server/LobbyBuilder.luau`: brighter hall palette (floorGrout 44,50,112; tileA 122,130,210; tileB 104,112,194; wall 20,40,104; wainscot 30,62,150; frame 52,112,248; frameDeep 30,70,196; pane 10,22,64); SpawnInlay now follows `Config.Lobby.Spawn.z`.
+- `src/server/StadiumBuilder.luau`: centre circle replaced by a smooth 48-segment ring radius 7.35; 8 tick marks removed.
+- `tests/run.luau`: new Roblox `Enum.<Type>.<Item>` allow-list check over every source file (+29 checks; caught invalid `Enum.Material.Smooth`, fixed to `SmoothPlastic` before Session 5).
+- `tests/spec_rules.luau`: reset-position assertions read `Config.FormationReset[1]` instead of hard-coded 8.5 / 6.
+
+### Checks run (2026-01-01, final tree)
+- `scripts/test.ps1` → 29/29 compile + 29/29 enum checks + logic specs = **144 passed, 0 failed**.
+- `scripts/build.ps1` → `build/BALL_HUNT.rbxlx` **516,415 bytes**, SHA-256 `8A30EED54FD44F2EABA43579EB12CC26F5C63F006CFE4E978A28550E5ECD9BB4` (clean rebuild after closing Studio).
+- Studio 0.751.0.7511608 (`version-0f7d2691d8c34f57`), Play Solo, PC, viewport 896×463, log `0.751.0.7511608_20270101T194342Z_Studio_D0601_last.log`:
+  - `[BallHunt] server ready (v0.2.0) - 3249 world instances`, `client ready`, `match started mode=1v1 players=1` / `match ended mode=1v1` ×4, no game script errors.
+  - Main menu: blue BALL / yellow→orange HUNT, tagline, both cats fully visible (paws included), green Play + blue Settings/Profile — `docs/previews/p1_main_menu.png`.
+  - Settings panel fresh capture (`p1b_settings.png`); clicked Sound → label changed **On → Off** (`docs/media/session5_settings_sound_off.png`); clicked Camera speed → **Medium → High** (`docs/media/session5_settings_camera_high.png`); Back returned to menu.
+  - Profile panel fresh capture: faces, "3mk_Infinity", Matches 0 / Wins 0 / Losses 0 / Goals 0, note, Back (`p1c_profile.png`); Back returned to menu.
+  - Lobby: spawn z=6, closer camera, 5 ambient blue/red cats drifting, inlaid spawn ring, pastel plaza, PLAY portal — `p2_lobby.png`. Hold W → portal → hall.
+  - Hall: brighter hall frames/windows, 5 royal-blue cyan-bordered cards, header, red Back — `p3_hall.png`; JOIN QUEUE 1v1 queued state fresh — `p3_hall_queued.png` (1/2, "Waiting for players - bots fill in 4s [BOT]", red LEAVE QUEUE, other cards IN ANOTHER QUEUE).
+  - Match HUD: split Blue 0 - 0 Red score pill, cat faces, timer capsule `01:57` fully visible below bar, Pass/Kick buttons, hint bar — `p4_match_hud.png`.
+  - Goal celebration: GOAL! banner no longer covers the timer (`01:55` visible), blue streaks, navy paw chips, toast "Goal! Red Scored!", **cyan outer ring + flattening cyan dome** around centre, "No one can reach the ball!" caption, cyan "1s" reset chip, confetti, score 0–1 — `p6_goal_overlay.png`.
+  - Result overlay: "RED TEAM WINS!", faces, 0 : 3, "1v1 - First to 3 goals", countdown, green REPLAY + blue BACK TO LOBBY — `p7_result.png`.
+  - **BACK TO LOBBY click VERIFIED:** result frame ("auto in 6s") captured, click on BACK TO LOBBY → lobby within 1.4 s (`docs/media/session5_back_to_lobby_before.png` / `session5_back_to_lobby_after.png`).
+  - PC controls: W movement observed again (menu→lobby walk to portal; chasing in match). E and Space key presses were sent during a match with no isolated visual assertion; right-drag attempt in lobby produced no observed camera change (automation mouse_event may not feed Roblox mouse delta) → K-16 stays OPEN.
+- **NOT re-run this session:** Replay click (verified Session 4), audio audibility, Local Server multi-client M1–M7, Device/mobile D2–D5, profiling P1, owner publish U1–U3.
+- Previews refreshed on the final build: `p1_main_menu`, `p1b_settings`, `p1c_profile`, `p2_lobby`, `p3_hall`, `p3_hall_queued`, `p4_match_hud`, `p6_goal_overlay`, `p7_result` (all 9 PNG in `docs/previews/`). `docs/previews/README.md` updated.
+- Note: `docs/media/pixel_cat_custom_skins.png` (added 2026-12-29, untracked custom-skin concept sheet — Zombie Ninja, Cyber Neon, Lava Fire, Frost Ice, Golden Champion, Pirate Cat) is **not** part of this session's work and was left untouched; no code references custom skins.
+
+### Visual previews & approval record (10-minute rule)
+- Updated preview set in `docs/previews/` presented to owner in the Session 5 report (2027-01-01); no owner reply received during the session; per the rule the reference-locked build is kept and any revision request is logged here and applied in a follow-up commit. Visual target remains the UPDATED PDF refs (Ref 3/4/5/6 + §15 p.16), no new art direction.
+
+### Documentation & backup
+- Updated: `PROGRESS_LOG.md` (this entry), `PROJECT_STATUS.md`, `IMPLEMENTATION_PLAN.md`, `QA_CHECKLIST.md`, `TECHNICAL_DOCUMENTATION.md`, `AI_HANDOVER.md`, `MASTER_PLAN.md`, `KNOWN_ISSUES.md`, `DECISIONS.md`, `README.md`, `docs/previews/README.md`. New evidence: `docs/media/session5_*.png` (4 files).
+- Backups unchanged (no destructive changes this session): `backups/BALL_HUNT_pre_goal_reset_v0.2.0.rbxlx` (531,318 B), `backups/BALL_HUNT_source_build_463265_20261226_pre_reference_upgrade.rbxlx` (463,265 B), `backups/BALL_HUNT_studio_saved_20261226_pre_reference_upgrade.rbxlx` (543,270 B).
+
+### Next task
+- Studio Play Solo quick pass for PC controls still unasserted (right-drag orbit, Space pass, E kick — preferably keyboard/mouse manual or better input injection) and Replay click re-check if desired; then Local Server multi-client M1–M7 (2 clients), Device D2–D4 (phone landscape/portrait/tablet), profiling P1 with numbers, owner private publish U1–U3. Owner review of refreshed `docs/previews/` pending.
+
+---
+
 ## 2026-12-27 — Session 4: §15/second fidelity pass (HUD, goal overlay, shield rebuild, logo, panels), Studio re-verification + Replay click verified
 
 ### Starting state (found, not created this session)

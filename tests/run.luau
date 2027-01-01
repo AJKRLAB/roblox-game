@@ -93,6 +93,52 @@ for _, path in ipairs(files) do
 	record("compile " .. path, ok, err)
 end
 
+-- Roblox enum members cannot be resolved outside Studio, so the Lune runner
+-- keeps an allow-list of every Enum.<Type>.<Item> the source is allowed to use.
+-- Catches typos such as Enum.Material.Smooth (the real member is SmoothPlastic)
+-- that Luau's syntax compile accepts and Studio only rejects at runtime.
+local ENUM_ALLOW = {
+	ApplyStrokeMode = { Contextual = true },
+	CameraType = { Scriptable = true },
+	CoreGuiType = { All = true, Backpack = true, PlayerList = true },
+	EasingDirection = { In = true, Out = true },
+	EasingStyle = { Quad = true },
+	Font = { FredokaOne = true, GothamBlack = true, GothamBold = true, GothamMedium = true },
+	KeyCode = {
+		A = true, D = true, Down = true, E = true, Five = true, Four = true,
+		Left = true, One = true, Right = true, S = true, Space = true,
+		Three = true, Two = true, Up = true, W = true,
+	},
+	Material = { ForceField = true, Neon = true, SmoothPlastic = true },
+	NormalId = { Back = true, Front = true, Left = true, Right = true },
+	PartType = { Ball = true, Block = true, Cylinder = true },
+	RaycastFilterType = { Exclude = true },
+	ResamplerMode = { Pixelated = true },
+	ScaleType = { Fit = true, Stretch = true },
+	SurfaceGuiSizingMode = { FixedSize = true, PixelsPerStud = true },
+	SurfaceType = { Smooth = true },
+	TextXAlignment = { Center = true, Left = true, Right = true },
+	TextYAlignment = { Center = true, Top = true },
+	UserInputType = { Keyboard = true, MouseButton1 = true, MouseButton2 = true, MouseMovement = true, Touch = true },
+	ZIndexBehavior = { Sibling = true },
+}
+
+print("\n== Roblox enum member check ==")
+for _, path in ipairs(files) do
+	local source = fs.readFile(path)
+	local ok = true
+	local detail = nil
+	for enumType, item in string.gmatch(source, "Enum%.(%w+)%.(%w+)") do
+		local allowed = ENUM_ALLOW[enumType]
+		if not allowed or not allowed[item] then
+			ok = false
+			detail = string.format("%s: Enum.%s.%s is not in the runner allow-list", path, enumType, item)
+			break
+		end
+	end
+	record("enums " .. path, ok, detail)
+end
+
 print("\n== Logic specs ==")
 local suites = {
 	require("./spec_config"),

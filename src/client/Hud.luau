@@ -912,7 +912,10 @@ function Hud:relayout()
 		barW = math.min(vw - 20, 640)
 	end
 	local barH = 64 * s
-	local barTop = 10 + safeTop
+	-- Reference 15 preview places the score pill at the very top edge; the
+	-- pill is centred and the toast is right-aligned, clear of the Roblox
+	-- topbar icons on the left.
+	local barTop = 8
 	self.topBar.Size = UDim2.fromOffset(barW, barH)
 	self.topBar.Position = UDim2.new(0.5, 0, 0, barTop)
 	local face = 46 * s
@@ -966,17 +969,18 @@ function Hud:relayout()
 	self.redPip.Position = UDim2.new(0.5, scoreGap, 0, -1 * s)
 
 	-- Timer capsule hangs under the middle of the pill, showing "mm:ss"
-	-- (Reference §15 preview).
+	-- (Reference §15 preview: attached to the bar's underside, never hidden
+	-- behind the GOAL! wordmark below it).
 	local capW = 128 * s
-	local capH = 36 * s
+	local capH = 28 * s
 	self.timerPill.AnchorPoint = Vector2.new(0.5, 0)
-	self.timerPill.Position = UDim2.new(0.5, 0, 1, -3 * s)
+	self.timerPill.Position = UDim2.new(0.5, 0, 1, -6 * s)
 	self.timerPill.Size = UDim2.fromOffset(capW, capH)
 	self.modeLabel.Visible = false
 	self.timerLabel.AnchorPoint = Vector2.new(0.5, 0.5)
 	self.timerLabel.Position = UDim2.fromScale(0.5, 0.5)
 	self.timerLabel.Size = UDim2.fromOffset(capW - 16 * s, capH)
-	self.timerLabel.TextSize = 27 * s
+	self.timerLabel.TextSize = 24 * s
 	self.timerLabel.TextXAlignment = Enum.TextXAlignment.Center
 
 	-- Announce ----
@@ -1004,10 +1008,11 @@ function Hud:relayout()
 	self.goalSub.Size = UDim2.fromOffset(toastW - tX - 8 * s, toastH * 0.36)
 	self.goalSub.TextSize = 18 * gk * s
 
-	-- Gold "GOAL!" wordmark centred under the timer capsule.
-	local banW = math.min(vw - 40, 620 * gk * s)
-	local banH = 110 * gk * s
-	local banY = barTop + barH + capH + 6 * s
+	-- Gold "GOAL!" wordmark centred below the timer capsule with a clean gap
+	-- so the countdown time is never covered (Reference §15 preview).
+	local banW = math.min(vw - 24, 760 * gk * s)
+	local banH = 150 * gk * s
+	local banY = barTop + barH + capH + 4 * s
 	self.goalBanner.AnchorPoint = Vector2.new(0.5, 0)
 	self.goalBanner.Position = UDim2.new(0.5, 0, 0, banY)
 	self.goalBanner.Size = UDim2.fromOffset(banW, banH)
@@ -1038,14 +1043,14 @@ function Hud:relayout()
 	-- Navy paw badges flanking the wordmark.
 	local pawS = 54 * gk * s
 	self.goalPawL.Size = UDim2.fromOffset(pawS, pawS)
-	self.goalPawL.Position = UDim2.new(0.5, -(banW * 0.5 + 20 * s + pawS * 0.5), 0, banY + banH * 0.55)
+	self.goalPawL.Position = UDim2.new(0.5, -(banW * 0.22 + 8 * s + pawS * 0.5), 0, banY + banH * 0.55)
 	self.goalPawR.Size = UDim2.fromOffset(pawS, pawS)
-	self.goalPawR.Position = UDim2.new(0.5, banW * 0.5 + 20 * s + pawS * 0.5, 0, banY + banH * 0.55)
+	self.goalPawR.Position = UDim2.new(0.5, banW * 0.22 + 8 * s + pawS * 0.5, 0, banY + banH * 0.55)
 
 	-- Countdown capsule ("3s" + clock icon) + caption, clear of the local cat.
 	local chipW = 150 * gk * s
 	local chipH = 54 * gk * s
-	local chipY = banY + banH + 6 * gk * s
+	local chipY = banY + banH + 8 * gk * s
 	self.resetChip.AnchorPoint = Vector2.new(0.5, 0)
 	self.resetChip.Position = UDim2.new(0.5, 0, 0, chipY)
 	self.resetChip.Size = UDim2.fromOffset(chipW, chipH)

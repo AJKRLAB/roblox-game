@@ -460,6 +460,7 @@ RemoteStateSync.OnClientEvent:Connect(function(payload: any)
 
 	if zone == "match" then
 		camCtrl:onMatchData(payload.team, snap.matchNumber)
+		camCtrl:setResetShot(snap.phase == "GoalCelebration" or snap.phase == "KickoffReset")
 		world:applyMatchSnapshot(payload, selfId)
 		hud:setSnapshot(payload)
 		effects:onSnapshot(snap)

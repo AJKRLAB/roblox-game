@@ -41,6 +41,7 @@ function CameraController.new(camera: Camera)
 	self.smoothZ = 0
 	self.snap = true
 	self.lastMatchNumber = nil
+	self.resetShot = false
 	self.sensitivityScale = 1
 	self.shakeUntil = 0
 	self.shakeAmp = 0
@@ -116,6 +117,17 @@ function CameraController:onMatchData(team: string?, matchNumber: number?)
 		self.pitch = Config.Camera.Match.PitchDegrees
 		self.snap = true
 	end
+end
+
+-- Goal celebration / kickoff reset set-piece camera (Reference 15 p.16):
+-- locks the framing on the centre ball and dome from behind the restart
+-- taker so the broadcast shot is identical whichever team scored.
+function CameraController:setResetShot(active: boolean)
+	if self.resetShot == active then
+		return
+	end
+	self.resetShot = active
+	self.snap = active
 end
 
 function CameraController:setTeam(team: string?)
@@ -203,20 +215,35 @@ function CameraController:update(dt: number)
 		local bias = Config.Camera.Match.BallBias
 		groundX, groundZ = CameraMath.aimPoint(self.targetX, self.targetZ, self.aimX, self.aimZ, bias, 16)
 	end
+	-- Set-piece framing (goal celebration + kickoff reset): look at the
+	-- centre ball from behind the restart taker with the dome centred.
+	local effYaw, effPitch, effDist = self.yaw, self.pitch, self.distance
+	local effTargetY = self.targetY
+	local effFov = self.fov
+	if self.resetShot and self.phase == "match" then
+		local c = Config.Camera.ResetShot
+		groundX = Config.Arena.Origin.x
+		groundZ = Config.Arena.Origin.z
+		effYaw = CameraMath.defaultMatchYawDeg(self.team or "Blue")
+		effPitch = c.PitchDegrees
+		effDist = c.Distance
+		effTargetY = c.TargetY
+		effFov = c.FieldOfView or self.fov
+	end
 	if self.snap then
 		self.snap = false
 		self.smoothX = groundX
 		self.smoothZ = groundZ
-		self.smoothTargetY = self.targetY
+		self.smoothTargetY = effTargetY
 	else
 		local alpha = CameraMath.followAlpha(self.lerp, dt)
 		self.smoothX += (groundX - self.smoothX) * alpha
 		self.smoothZ += (groundZ - self.smoothZ) * alpha
-		self.smoothTargetY += (self.targetY - self.smoothTargetY) * alpha
+		self.smoothTargetY += (effTargetY - self.smoothTargetY) * alpha
 	end
 
 	local tx, ty, tz = self.smoothX, self.smoothTargetY, self.smoothZ
-	local px, py, pz, lx, ly, lz = CameraMath.pose(tx, ty, tz, self.yaw, self.pitch, self.distance)
+	local px, py, pz, lx, ly, lz = CameraMath.pose(tx, ty, tz, effYaw, effPitch, effDist)
 	local target = Vector3.new(lx, ly, lz)
 	local desired = Vector3.new(px, py, pz)
 	local dir = desired - target
@@ -252,7 +279,7 @@ function CameraController:update(dt: number)
 		camPos += Vector3.new(math.sin(now * 53) * amp, math.sin(now * 71) * amp * 0.7, math.sin(now * 47) * amp)
 	end
 	self.lookPos = target
-	cam.FieldOfView = self.fov
+	cam.FieldOfView = effFov
 	cam.CFrame = CFrame.lookAt(camPos, target)
 end
 
