@@ -1,12 +1,12 @@
 # BALL HUNT — Technical Documentation
 
-> Deeper detail: `ARCHITECTURE_AND_CONTROLS.md`, `DECISIONS.md`, `PROJECT_PLAN.md` Part II, `TESTING.md`. This file describes the verified state as of **2027-01-01 Session 5** (2026-12-28 edits finished — §15 preview fidelity pass: cyan shield ring/dome + reset-shot camera, 23.7-stud protected circle + new reset formation, goal overlay timer gap, menu cats fully visible, royal-blue cyan-edged hall cards, brighter hall palette, lobby spawn z=6/closer camera/5 ambient plaza cats, smooth centre circle, enum allow-list test; Replay click verified Session 4, Back to Lobby click + Settings toggles verified Session 5).
+> Deeper detail: `ARCHITECTURE_AND_CONTROLS.md`, `DECISIONS.md`, `PROJECT_PLAN.md` Part II, `TESTING.md`. This file describes the verified state as of **2027-01-02 Session 6** (Session 6: transient notice toast moved to dedicated top-most `BallHuntHudToast` ScreenGui (DisplayOrder 30) and placed below the hall header in `hall` phase (D-20); 2-client Local Server verified M1–M5 + M7 auto-return and 2v2 runtime; emulated iPhone 17 Pro landscape flow/joystick/camera drag/KICK tap verified; PC W/D movement + right-drag orbit verified. Session 5: cyan shield ring/dome + reset-shot camera, 23.7-stud protected circle + new reset formation, goal overlay timer gap, menu cats fully visible, royal-blue cyan-edged hall cards, brighter hall palette, lobby spawn z=6/closer camera/5 ambient plaza cats, smooth centre circle, enum allow-list test; Replay click verified Session 4, Back to Lobby click + Settings toggles verified Session 5).
 > Another AI agent: read `AI_HANDOVER.md`, `PROJECT_STATUS.md`, `IMPLEMENTATION_PLAN.md` first.
 
 ## 1. Build and tooling
 
 - Luau on Roblox, source synced with **Rojo 7.8.1** (`default.project.json`), logic tested with **Lune 0.11.2** (pure-Luau modules only).
-- Build: `./tools/bin/rojo.exe build default.project.json -o build/BALL_HUNT.rbxlx` (or `scripts/build.ps1`). Current working tree produces **516,415 bytes**, SHA-256 `8A30EED54FD44F2EABA43579EB12CC26F5C63F006CFE4E978A28550E5ECD9BB4`.
+- Build: `./tools/bin/rojo.exe build default.project.json -o build/BALL_HUNT.rbxlx` (or `scripts/build.ps1`). Current working tree produces **517,666 bytes**, SHA-256 `137F7E4E0F4816441ACF12CBA638F3B8BE86D2B9033FB5E3573492155D82992A` (Session 6, 2027-01-02; Session 5 was 516,415 B `8A30EED5…D9BB4`).
 - Tests: `./tools/bin/lune.exe run tests/run` (or `scripts/test.ps1`) → compiles every `src/**/*.luau` and `viewer/src` file, runs the Roblox `Enum.<Type>.<Item>` allow-list check over all source files, then runs 10 spec files → **144 passed, 0 failed** on 2027-01-01 (29 compile + 29 enum + 86 logic).
 - Studio used for evidence: 0.751.0.7511608 (`version-0f7d2691d8c34f57`), Play Solo PC, 896×463 viewport crop. No external services, no uploaded assets, no DataStores.
 - Startup log on current build: `[BallHunt] server ready (v0.2.0) - 3249 world instances`.
@@ -109,6 +109,7 @@ Playing / GoalCelebration ──(score limit or clock 0)──► MatchOver (6 s
 - `WorldRenderer` ambient cats: `_ensureAmbient`/`_updateAmbient`/`_clearAmbient` keep 5 client-only decorative cats drifting in the plaza only while local zone is `lobby`; no name tags, removed/hidden in hall/match.
 - `Effects:onSnapshot`: short built-in tick when displayed second changes during `KickoffReset`; `init.client` on `goal` plays celebrate animation, camera shake, confetti, `starBurst()`, sounds.
 - `Hud:setTouchVisible(touchMode)`: hides/shows SPACE/E captions in touch mode.
+- Transient Notice toast (Session 6, D-20): `Hud:showToast(text, duration)` draws `self.toast` on a separate top-most ScreenGui **`BallHuntHudToast`** (`DisplayOrder = 30`, `IgnoreGuiInset = true`, `ZIndexBehavior.Sibling`, destroyed in `Hud:destroy`) so notices are not hidden under `ModeSelectGui` (`DisplayOrder = 16`) or `MenuGui` (`DisplayOrder = 20`). `Hud:relayout()` keeps the default top position for non-hall phases and, when `self.phase == "hall"`, places the toast below the "Select Match Mode" header using the same canvas math as `ModeSelectGui` (`hallPortrait = vw < vh * 0.92`; canvas 720×1280 portrait header y 74 / 1280×720 landscape header y 42; header height 76; gap 10 px, computed in `scale` units from safe insets). `Hud:setZone()` ends with `self:relayout()` so the offset follows phase transitions.
 - Core GUI: `init.client` `hideDefaultCoreGui()` disables `Enum.CoreGuiType.PlayerList` and `Backpack` at startup and on each State.
 - Name tags: `WorldRenderer` enables name tags only when `phase == "lobby"` and disables them via `applyMatchSnapshot`.
 
@@ -143,8 +144,9 @@ Playing / GoalCelebration ──(score limit or clock 0)──► MatchOver (6 s
 
 - One match room at a time (queues wait with "Stadium busy").
 - No DataStore persistence (session stats/settings only).
-- Back to Lobby click and Settings toggles are verified (Session 5); Replay click verified Session 4; auto-return observed.
-- Individual PC camera/pass/kick inputs (right-drag, Space, E) still not individually asserted (K-16).
+- Back to Lobby click and Settings toggles are verified (Session 5); Replay click verified Session 4; auto-return verified in 2-client Local Server Session 6 (M7); 2-client sync of GOAL!/countdown/shield and disconnect-mid-reset bot swap verified Session 6 (M1–M5).
+- Individual PC inputs: W/D movement and lobby right-drag orbit yaw/pitch verified Session 6 (`session6_pc_*.png`); Space pass, E kick and in-match right-drag still not individually asserted (K-16).
+- Mobile/touch: emulated iPhone 17 Pro landscape flow, joystick drag (lobby + match), right-half camera drag, KICK tap and hall toast placement verified Session 6 (`session6_phone_*.png`); PASS tap, portrait phone, 4:3 hall/match and real phone remain unverified (K-03).
 - Part-I modules (`ArenaBuilder`, `CatFactory`, `BallFactory`) remain in `src/server/` but are not booted; legacy `Theme.CatRows` unused.
 - `Hud.luau` is large (~1400 lines) holding scoreboard, controls, goal overlay and result overlay in one module; refactor only if needed, preserving tests.
 - Performance profile (client memory/frame time/network) not yet recorded; 3249 world instances warrants profiling.
@@ -153,4 +155,4 @@ Playing / GoalCelebration ──(score limit or clock 0)──► MatchOver (6 s
 
 ## 10. Technical decisions
 
-See `DECISIONS.md`: D-01…D-19 (D-18 = goal reset phases, 1.2 s celebration, 3.0 s reset, reset formation, conceding team restarts, server-owned timing via snapshot; D-19 = Session 5 update: 23.7-stud circle, new reset spots, reset-shot camera, cyan shield ring/dome, layout refinements). D-15 owner-approved pixel-art cats/ball (2026-12-24); D-16 GUI pixel fallback; D-17 hall header 70 px strip; O-18 publishing owner-only.
+See `DECISIONS.md`: D-01…D-20 (D-18 = goal reset phases, 1.2 s celebration, 3.0 s reset, reset formation, conceding team restarts, server-owned timing via snapshot; D-19 = Session 5 update: 23.7-stud circle, new reset spots, reset-shot camera, cyan shield ring/dome, layout refinements; D-20 = Session 6 top-most `BallHuntHudToast` ScreenGui (DisplayOrder 30) with hall-phase toast below the header). D-15 owner-approved pixel-art cats/ball (2026-12-24); D-16 GUI pixel fallback; D-17 hall header 70 px strip; O-18 publishing owner-only.

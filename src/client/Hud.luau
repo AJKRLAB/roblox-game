@@ -185,6 +185,17 @@ function Hud.new(callbacks: { [string]: any }?)
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"))
 
+	-- Transient notices live on their own top-most ScreenGui so queue messages
+	-- ("Searching for 1v1...", "Queue is full...") stay readable over the
+	-- Matchmaking Hall overlay (DisplayOrder 16) and the menu (20).
+	self.toastGui = new("ScreenGui", {
+		Name = "BallHuntHudToast",
+		IgnoreGuiInset = true,
+		ResetOnSpawn = false,
+		DisplayOrder = 30,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	}, game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"))
+
 	self.root = new("Frame", {
 		Name = "Root",
 		Size = UDim2.fromScale(1, 1),
@@ -603,7 +614,7 @@ function Hud.new(callbacks: { [string]: any }?)
 		BorderSizePixel = 0,
 		Visible = false,
 		ZIndex = 8,
-	}, self.root)
+	}, self.toastGui)
 	addCorner(self.toast, 20)
 	addStroke(self.toast, GOLD, 2.5, 0.1)
 	self.toastText = new("TextLabel", {
@@ -1087,7 +1098,21 @@ function Hud:relayout()
 
 	-- Toast ----
 	self.toast.Size = UDim2.fromOffset(math.min(vw - 40, 460 * s), 46 * s)
-	self.toast.Position = UDim2.new(0.5, 0, 0, 10 + safeTop + barH + 12)
+	local toastY = 10 + safeTop + barH + 12
+	if self.phase == "hall" then
+		-- The hall's centred "Select Match Mode" header occupies the top of the
+		-- screen; drop transient notices (e.g. "Searching for 2v2...") below it
+		-- so they never overlap the header pill.
+		local hallPortrait = vw < vh * 0.92
+		local dw, dh = if hallPortrait then 720 else 1280, if hallPortrait then 1280 else 720
+		local availW = math.max(100, vw - safeLeft - safeRight)
+		local availH = math.max(100, vh - safeTop - safeBottom)
+		local ms = math.min(availW / dw, availH / dh)
+		local offY = safeTop + (availH - dh * ms) * 0.5
+		local headerTop = if hallPortrait then 74 else 42
+		toastY = math.max(toastY, offY + (headerTop + 76) * ms + 10)
+	end
+	self.toast.Position = UDim2.new(0.5, 0, 0, toastY)
 	self.toastText.TextSize = 20 * s
 
 	-- Queue card ----
@@ -1222,6 +1247,7 @@ function Hud:setZone(phase: string)
 		self.zoneHintSub.Visible = false
 	end
 	self:refreshVisibility()
+	self:relayout()
 end
 
 -- Lobby pill count: everyone currently in the plaza (local player included).
@@ -1523,6 +1549,9 @@ function Hud:destroy()
 		self._viewportConn:Disconnect()
 	end
 	self.gui:Destroy()
+	if self.toastGui then
+		self.toastGui:Destroy()
+	end
 end
 
 return Hud

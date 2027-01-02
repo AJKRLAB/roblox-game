@@ -1,6 +1,6 @@
 # BALL HUNT — Visual Previews & Approval Record
 
-All 9 previews recaptured from the working tree built as `build/BALL_HUNT.rbxlx` on **2027-01-01 (Session 5 — the 2026-12-28 edits finished)** (516,415 bytes, SHA-256 `8A30EED54FD44F2EABA43579EB12CC26F5C63F006CFE4E978A28550E5ECD9BB4`) in Roblox Studio 0.751.0.7511608 Play Solo, PC, single client, 896×463 viewport crop of the 1366×768 window.
+All 9 previews last recaptured from the working tree built as `build/BALL_HUNT.rbxlx` on **2027-01-01 (Session 5 — the 2026-12-28 edits finished)** (516,415 bytes, SHA-256 `8A30EED54FD44F2EABA43579EB12CC26F5C63F006CFE4E978A28550E5ECD9BB4`) in Roblox Studio 0.751.0.7511608 Play Solo, PC, single client, 896×463 viewport crop of the 1366×768 window. **Session 6 (2027-01-02)** changed only the transient Notice toast (now on a dedicated top-most ScreenGui, placed below the hall header — see `docs/media/session6_phone_hall_toast.png`); the previews were not recaptured and `p3_hall_queued.png` therefore does not show that transient toast. Current build: 517,666 bytes, SHA-256 `137F7E4E0F4816441ACF12CBA638F3B8BE86D2B9033FB5E3573492155D82992A`.
 
 Reference images live in `docs/reference/updated_pdf/` (`p09_ref1_asset_sheet.png`, `p12_ref4_sprite_set_hud.png`, `p13_ref5_roblox_journey.png`, `p14_ref6_logo.png`, `p16_s15_goal_celebration_preview.png`).
 
@@ -28,11 +28,12 @@ Reference images live in `docs/reference/updated_pdf/` (`p09_ref1_asset_sheet.pn
 - **References named:** as listed per row above (Ref 3/4/5/6 + §15 p.16 preview); no new art direction was introduced.
 - **Owner response:** pending at time of writing — logged in `PROGRESS_LOG.md` (2027-01-01 Session 5). If no reply within the 10-minute rule window, the build stays as the closest faithful interpretation of the six references + §15 preview; any owner change request is logged in `PROGRESS_LOG.md` and applied in a follow-up commit.
 
-## Not yet verified in this build
+## Not yet verified in this build (as of Session 6, 2027-01-02)
 
-- Individual PC inputs: right-drag camera orbit, Space pass, E kick (K-16; E/Space key presses sent without isolated visual assertion; right-drag automation produced no observed change).
+- Individual PC inputs: Space pass, E kick, in-match right-drag (K-16; lobby right-drag orbit yaw/pitch now verified Session 6 — `docs/media/session6_pc_rmb_orbit.png`, `session6_pc_rmb_pitch.png`).
 - Audio audibility.
-- Mobile/touch layouts (phone landscape match, portrait, tablet) — code exists, not yet run.
-- Multi-client Local Server (M1–M7) and profiling (P1).
+- Mobile/touch: PASS tap on phone landscape, phone portrait layout (D3), 4:3 hall/match (D4), real phone (D5). Session 6 emulated iPhone 17 Pro landscape covered menu/lobby/hall/HUD/result fit, joystick drag, camera drag and KICK tap (`docs/media/session6_phone_*.png`).
+- Local Server multi-client: M1–M5 PASS, M7 auto-return PASS, M6 PARTIAL (no join-in-progress path — "Stadium busy"); multi-client Replay click and 3v3–5v5 runtime not run.
+- Profiling (P1/P4), forced-fallback recheck on current build (S12).
 - Published private place (owner-only publish, U1–U3).
 - Remaining visual refinements: hall backdrop depth, stadium perimeter fence/blossom density/crowd styling, menu backdrop foreground, carrier swirl trails, cat expression rows (K-05).

@@ -1,8 +1,8 @@
 # BALL HUNT — Project Status
 
-**Last updated:** 2027-01-01 (Session 5 — §15 preview fidelity pass finished: cyan shield/dome + reset-shot camera, goal overlay spacing, menu cats fully visible, brighter hall cards, lobby spawn/camera + ambient cats; enum allow-list check; Studio Play Solo re-verification; **Back to Lobby click** and **Settings toggles** verified; all 9 previews refreshed)
-**Current phase:** Phase 3 — Visual previews & design approval (all previews refreshed on Session 5 build in `docs/previews/`, owner approval pending); Phases 0–1 done; Phase 2 mostly done (Replay + Back to Lobby clicks verified; loading screen present); visual rebuild largely in the tree with remaining refinements.
-**Overall progress (weighted, evidence-based, not feature counting):** **≈91% implemented** (code exists, compiles, builds, logic unit-tested) · **≈71% verified** against the full UPDATED brief (evidence = 144 Lune checks + Studio Play Solo single-client on the 2026-12-28/2027-01-01 Session 5 build).
+**Last updated:** 2027-01-02 (Session 6 — multi-client Local Server run: M1–M5 + M7 verified, 2v2 runtime verified, hall toast overlap fixed; device emulation phone landscape D2 partial + 4:3 lobby D4 partial; PC movement + right-drag camera orbit verified; 144 tests, build 517,666 B)
+**Current phase:** Phase 3 — Visual previews & design approval (previews in `docs/previews/` captured on the Session 5 build; owner approval pending); Phases 0–1 done; Phase 2 mostly done; multi-client core flow verified Session 6; mobile portrait/tablet, profiling, live publish pending.
+**Overall progress (weighted, evidence-based, not feature counting):** **≈91% implemented** (code exists, compiles, builds, logic unit-tested) · **≈76% verified** against the full UPDATED brief (evidence = 144 Lune checks + Play Solo + local-server 2-client run + emulated iPhone landscape/4:3 + multi-client evidence on Session 6 build).
 
 > Source of truth: `BALL_HUNT_Master_Development_Specification_UPDATED.pdf` (16 pages, six reference images on pages 9–14, §15 Goal Celebration & Kickoff Reset + preview on page 16).
 > Another AI agent: read `AI_HANDOVER.md`, `PROJECT_STATUS.md` and `IMPLEMENTATION_PLAN.md` before changing anything.
@@ -13,20 +13,40 @@ Levels: **Impl** = code exists and compiles; **Verified** = evidence recorded (L
 
 | # | Area | Weight | Impl | Verified | Evidence / what is missing |
 |---|---|---|---|---|---|
-| 1 | Server rules: movement, pass/catch/intercept, steal, kick, scoring, timer, phases, 5 modes, matchmaking, bot backfill, roster/leave/replace | 14 | 14 | 13 | 144/144 Lune checks incl. enum allow-list; no multi-client run |
-| 2 | Goal Celebration & Kickoff Reset logic (§15) | 10 | 10 | 9 | 5 test cases in `spec_goal_reset.luau`; Play Solo visual sequence on Session 5 build with 23.7-stud circle + reset formation |
-| 3 | Player-flow wiring: menu → lobby → hall → queue → match → result → replay / lobby + loading screen + panels | 8 | 8 | 8 | Play Solo PC flow; **Replay click verified** (S4) and **Back to Lobby click verified** (S5); Settings toggles clicked (Sound Off, Camera High); Profile panel + Back |
+| 1 | Server rules: movement, pass/catch/intercept, steal, kick, scoring, timer, phases, 5 modes, matchmaking, bot backfill, roster/leave/replace | 14 | 14 | 13 | 144/144 Lune checks incl. enum allow-list; multi-client Local Server verified 2-player 1v1 queue/match, bot backfill, score limit, 2v2 bots; live pass/kick still not isolated by a human |
+| 2 | Goal Celebration & Kickoff Reset logic (§15) | 10 | 10 | 10 | 5 test cases in `spec_goal_reset.luau`; Play Solo visual sequence (Session 5) + **two-client synced GOAL!/countdown/shield + disconnect during reset** (Session 6) |
+| 3 | Player-flow wiring: menu → lobby → hall → queue → match → result → replay / lobby + loading screen + panels | 8 | 8 | 8 | Play Solo PC flow; Replay click (S4), Back to Lobby click (S5); Settings toggles clicked; **multi-client auto-return to lobby verified** (S6) |
 | 4 | Cat/ball pixel sprites, animations, icons, effects vs References 1 & 4 | 10 | 9 | 7 | Cat faces/paw/ball icons/star burst/confetti/ambient lobby cats seen in Studio; full animation row audit and swirl trails pending; custom skins sheet not implemented |
 | 5 | 3D environment fidelity: lobby plaza, neon hall, stadium vs References 3 & 5 | 14 | 14 | 11 | Saturated pitch, 6 tier stands, banner poles, floodlights, brighter sky/clouds, richer lobby palette + ambient cats + spawn inlay, brighter hall frames/cards seen in Studio (3249 world instances); still short of full reference detail (stadium perimeter fence/blossom density, crowd styling, hall backdrop depth) |
-| 6 | UI/HUD/overlay fidelity: main menu, mode cards, scoreboard/timer, action buttons, goal overlay, result, mobile layouts | 16 | 16 | 13 | Menu cats fully visible; royal-blue cyan-edged cards; split scoreboard + timer capsule no longer overlapped by GOAL!; cyan ring/dome shield; Pass/Kick icons; GOAL! + streaks + paw chips + toast + clock chip + caption; result with Replay + Back to Lobby — all seen on final build; mobile layouts unverified |
-| 7 | PC controls & camera | 5 | 5 | 4 | W movement + reset-shot framing + camera distances seen; right-drag orbit, Space pass, E kick not individually asserted (K-16) |
-| 8 | Mobile/touch & responsive (joystick, PASS/KICK, safe area, portrait, tablet) | 8 | 6 | 1 | Code compiled; phone-landscape lobby screenshot from earlier build only; no touch interaction exercised |
-| 9 | Performance & reliability | 6 | 4 | 1 | Code review only (60 Hz sim / 20 Hz snapshots, pooled GUI effects, shield); no Studio profile; 3249 world instances |
+| 6 | UI/HUD/overlay fidelity: main menu, mode cards, scoreboard/timer, action buttons, goal overlay, result, mobile layouts | 16 | 16 | 14 | Menu cats fully visible; royal-blue cyan-edged cards; split scoreboard + timer capsule; cyan ring/dome shield; Pass/Kick buttons; GOAL! + streaks + paw chips + toast + clock chip + caption; result with Replay + Back to Lobby; **hall toast overlap fixed and verified in emulated phone**; phone landscape menu/lobby/hall/HUD/result fit checked (S6); portrait + tablet hall/match still unverified |
+| 7 | PC controls & camera | 5 | 5 | 4 | W/D movement + right-drag yaw/pitch orbit verified (S6); Space pass, E kick not individually verified (K-16) |
+| 8 | Mobile/touch & responsive (joystick, PASS/KICK, safe area, portrait, tablet) | 8 | 6 | 3 | Emulated iPhone 17 Pro landscape (S6): layout, joystick drag (lobby + match), right-half camera drag, KICK tap, result all observed; 4:3 lobby layout; PASS tap, portrait phone, 4:3 hall/match not run |
+| 9 | Performance & reliability | 6 | 4 | 2 | Code review (60 Hz sim / 20 Hz snapshots, pooled GUI effects, shield); 3-process multi-client match run without script errors; no Studio profile (3249 world instances) |
 | 10 | Publishing & live verification | 5 | 1 | 0 | Owner-only; fallback fix not republished/confirmed live |
-| 11 | Docs, backups, handover, automated checks | 4 | 4 | 4 | Session 5: 144/144 tests, 29/29 compile + 29/29 enum, Rojo build 516,415 B, 9 previews + docs refreshed |
-| **Total** | | **100** | **91** | **71** | |
+| 11 | Docs, backups, handover, automated checks | 4 | 4 | 4 | Session 6: 144/144 tests, 29/29 compile + 29/29 enum, Rojo build 517,666 B (SHA-256 `137F7E4E…992A`), docs + 29 evidence PNG updated |
+| **Total** | | **100** | **91** | **76** | |
 
-## 2. What was done and verified in this session (Session 5 — edits 2026-12-28, finished/verified 2027-01-01)
+## 2. What was done and verified in this session (Session 6 — 2027-01-02)
+
+- **Source change:** `src/client/Hud.luau` — notice toast moved to dedicated top-most ScreenGui `BallHuntHudToast` (`DisplayOrder = 30`; destroyed with the HUD) and placed below the hall header in `hall` phase (`relayout` + `setZone` calls `relayout`). Fixes the "Searching for 1v1..." pill being clipped under `ModeSelectGui` (DisplayOrder 16). Verified on rebuilt build in emulated iPhone landscape (`docs/media/session6_phone_hall_toast.png`, crop `session6_phone_hall_toast_crop.png`).
+- **Automated/build:** `scripts/test.ps1` → 144 passed, 0 failed; `scripts/build.ps1` → `build/BALL_HUNT.rbxlx` **517,666 bytes**, SHA-256 `137F7E4E0F4816441ACF12CBA638F3B8BE86D2B9033FB5E3573492155D82992A`.
+- **Local Server multi-client (2 Studio clients + server):**
+  - M1 PASS — both in lobby 2/10, see each other's tagged cat (`session6_m1_lobby_client1/2.png`).
+  - Solo queue bot-fill 8 s + "Stadium busy — this match is next!" (`session6_busy_queue.png`).
+  - M2 PASS — both queue 1v1 → `players=2`, Blue/Red assignment (`session6_m2_blue_client.png`, `session6_m2_red_client.png`).
+  - M3 PASS — synced GOAL!, 3s→2s clock chip, caption, cyan ring/dome, score 0–1 on both clients (`session6_m3_goal_blue.png`, `session6_m3_goal_red.png`).
+  - M4 PASS — both teams score, repeated goals, score limit 3 ends match (Red 3–2 Blue), result overlay on both clients (`session6_m4_result_blue.png`, `session6_m4_result_red.png`).
+  - M5 PASS — killing Client2 ~3.4 s after a goal (in KickoffReset) swaps Red to an orange bot; remaining client keeps playing, reset completes, match ends normally (`session6_m5_disconnect_bot.png`). No leave toast is sent (silent swap).
+  - M6 PARTIAL — no join-in-progress path exists (single match room; late queue shows "Stadium busy"); not separately captured during a reset frame.
+  - M7 PASS — auto-return to lobby on both clients (`session6_m7_auto_return.png`); multi-client Replay click not captured (single-client Replay click verified S4).
+  - 2v2 runtime first exercised — `match started mode=2v2 players=1`, 4 cats on pitch, Red bots scored and won 0–3 in 44.6 s (`session6_2v2_queued.png`, `session6_2v2_kickoff.png`, `session6_2v2_goal.png`). 3v3–5v5 remain unit-tested only.
+  - Round-3 "no goal" explained: kickoff alternates, so Red (idle Client2) had the ball; not a bug.
+- **PC controls (K-16 partial):** W movement and D strafe observed (`session6_pc_D_move.png`); RMB right-drag orbit yaw + pitch verified (`session6_pc_rmb_orbit.png`, `session6_pc_rmb_pitch.png`); E kick / Space pass on PC still not individually verified (tight 0.9 s `InitialStealGrace` at kickoff, automation mistimed).
+- **Device emulation (Play Solo):** D2 PARTIAL (iPhone 17 Pro landscape: menu/lobby/hall/queued/HUD/result fit, joystick drag, right-half camera drag, KICK tap, `session6_phone_*.png`; PASS tap not tested); D3 NOT RUN (portrait); D4 PARTIAL (640×480 4:3 lobby clean, `session6_tablet_lobby.png`; hall/match not captured).
+- **NOT run:** S12 forced sprite fallback recheck on this build, audio audibility, profiling P1/P4, real phone D5, live publish U1–U3.
+- **Visual gaps (K-05) unchanged:** stadium perimeter/blossom density, hall backdrop depth, menu backdrop foreground, carrier swirl trails, cat expression/palette polish remain refinements; no new art direction added.
+
+## 2b. Session 5 summary (2026-12-28 edits finished & verified 2027-01-01)
 
 - **Visual fidelity pass (§15 preview + Ref 5/6)** on top of Session 4 commit `877a305`:
   - `src/shared/Config.luau`: `Camera.ResetShot = { Distance = 44.0, PitchDegrees = 16.5, TargetY = -2.4, FieldOfView = 68 }`; `Camera.Lobby` 18/8/23°; `Match.KickoffProtectRadius` 7.0 → **23.7** + `Match.ShieldVisualRadius = 23.7`; `FormationReset` = `{28.7, 0}, {16, -26}, {29, 18}, {-26, 22}, {20, -20}` (all > radius + 1 from centre); `Lobby.Spawn.z` 16 → 6.

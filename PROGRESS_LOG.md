@@ -3,6 +3,44 @@
 > Chronological record for the UPDATED specification work (2026-12-26 onward). Older history: `WORK_LOG.md`, `PROJECT_PROGRESS.md`.
 > Rule: record only what was actually done and observed. Newest session first.
 
+## 2027-01-02 Session 6 — multi-client Local Server run (M1–M5, M7 verified; 2v2 runtime), device emulation (phone landscape + 4:3 lobby), PC right-drag/movement verified, hall toast overlap fixed
+
+### Source change (final Session 6 tree — only file changed)
+- `src/client/Hud.luau`:
+  - Transient notices (`self.toast`) moved to a dedicated top-most ScreenGui **`BallHuntHudToast`** (`DisplayOrder = 30`, destroyed in `Hud:destroy`). Before this, notices lived in `BallHuntHud` (DisplayOrder 15) and were drawn **under** the Matchmaking Hall overlay (`ModeSelectGui`, DisplayOrder 16): in the hall, "Searching for 1v1..." was clipped by the header/cards (observed on desktop local-server client `k3_queued.png` and emulated phone `d2_q1.png`).
+  - `Hud:relayout()` in `hall` phase places the toast below the "Select Match Mode" header (same safe-area/canvas math as `ModeSelectGui`: portrait canvas 720×1280 header y 74; landscape 1280×720 header y 42; height 76, scaled); `Hud:setZone()` now calls `relayout()` so the placement switches with the phase.
+  - Verified on the rebuilt build in Studio Play Solo iPhone 17 Pro landscape: "Searching for 1v1..." now renders as a readable navy/gold pill below the header pill over the hall cards — `docs/media/session6_phone_hall_toast.png` (crop `session6_phone_hall_toast_crop.png`). Desktop hall queued toast was not re-captured after the change (same code path).
+
+### Checks run (2027-01-01 23:06 → 2027-01-02 01:36 local, local-server run; plus 14:04–14:25 Play Solo device emulation)
+- `scripts/test.ps1` → 29/29 compile + 29/29 enum + logic = **144 passed, 0 failed** (before and after the Hud change).
+- `scripts/build.ps1` → final `build/BALL_HUNT.rbxlx` **517,666 bytes**, SHA-256 `137F7E4E0F4816441ACF12CBA638F3B8BE86D2B9033FB5E3573492155D82992A` (earlier Session 6 test build without the toast fix: 517,139 B `4A6E91E4…9255`, superseded; Session 5 build 516,415 B `8A30EED5…D9BB4` was what the local-server run used).
+- **Local Server multi-client** (Studio 0.751.0.7511608, Server + 2 Client processes; server log `0.751.0.7511608_20270101T230608Z_Studio_A578F_last.log`; evidence `docs/media/session6_*.png`):
+  - **M1 PASS:** both clients in lobby showed "Waiting for players... 2/10" and each other's tagged cat (`session6_m1_lobby_client1.png`, `session6_m1_lobby_client2.png`); both logged `[BallHunt] client ready`.
+  - **Solo queue / bot fill / busy queue PASS (design):** single queued player was bot-filled after 8 s (`match started mode=1v1 players=1`); second player queueing while that match was live saw "Stadium busy — this match is next!" and started their own match when the stadium freed (`session6_busy_queue.png`).
+  - **M2 PASS:** both clicked 1v1 JOIN QUEUE ~0.9 s apart → `[BallHunt] match started mode=1v1 players=2` at 2027-01-02T00:42:52.232Z; both entered the same match, Client1 Blue / Client2 Red (`session6_m2_blue_client.png`, `session6_m2_red_client.png`).
+  - **M3 PASS:** in a Red goal, both clients showed GOAL! banner + navy paw chips + "Goal! Red Scored!" toast + cyan clock chip (3s / 2s) + "No one can reach the ball!" + cyan outer ring + flattened cyan dome, score 0–1, then reset resumed (`session6_m3_goal_blue.png` = Blue client 3s, `session6_m3_goal_red.png` = Red client 2s; screenshots ~0.5–0.9 s apart by helper overhead).
+  - **M4 PASS:** full 1v1 with both humans scoring (r6: Red 3 – Blue 2; defender strafed off the lane, scorer held W ~8.3 s from the kickoff slot); repeated goals; score limit 3 ended the match (00:21:08.793Z → 00:22:27.459Z, 78.7 s wall); result overlay "RED TEAM WINS!" 2 : 3 "1v1 - First to 3 goals" / "auto in 2s" shown on both clients (`session6_m4_result_blue.png`, `session6_m4_result_red.png`).
+  - **M5 PASS (disconnect during KickoffReset):** killed Client2 ~3.4 s after the Red goal (inside reset); server log no errors; Blue client kept playing — Red cat became an orange bot at centre, reset completed, play resumed 0–1 and match ran to its natural end (`session6_m5_disconnect_bot.png`). No explicit "player left" toast is sent by `MatchService.detachFromMatch` (silent bot swap) — not required by the checklist; noted.
+  - **M6 PARTIAL:** joining a live match is impossible by design (single match room); a second player queueing during a live match gets "Stadium busy" (`session6_busy_queue.png`). Not separately re-captured during a KickoffReset frame, but no join-in-progress path exists.
+  - **M7 PASS (auto-return):** after the result both clients returned to lobby 2/10 (`session6_m7_auto_return.png`; Blue client equivalent also captured). Multi-client Replay click not captured; single-client Replay click verified Session 4.
+  - **Round-3 "no goal" explained (not a bug):** kickoff alternates (`AlternateKickoff`), so after earlier Red kickoffs the round-3 kickoff belonged to Red; idle Client2 (Red) held the ball while Blue ran. Confirmed by r6 where Red's kickoff run produced 0–1.
+  - **F3 2v2 runtime PASS (first time):** solo 2v2 queue (`2/4`, "bots fill in 7s [BOT]", `session6_2v2_queued.png`) → `match started mode=2v2 players=1` at 00:34:55.695Z; 4 cats kicked off (`session6_2v2_kickoff.png`), Red bots scored (`session6_2v2_goal.png`, 0–1), match ended 00:35:40.251Z (44.6 s; idle human, Red won 0–3). 3v3/4v4/5v5 remain unit-tested only.
+  - Match length under 3-Studio-process load: 120 s clock took ~145 s wall in 1v1 idle matches (server sim `dt` capped at 0.1 under CPU contention); not re-measured after the load was removed.
+- **PC controls (K-16 — partial progress):**
+  - W movement works (lobby → PLAY portal → hall, match runs); D moved the cat sideways in lobby (`session6_pc_D_move.png`); A/S key holds were sent but not individually reviewed.
+  - **Right-drag camera orbit VERIFIED** on Client1 in lobby: RMB drag 640→900 px rotated yaw (`session6_pc_rmb_orbit.png`), vertical drag changed pitch (`session6_pc_rmb_pitch.png`). Earlier "no observed change" was the old helper's mouse injection, not the game.
+  - **E kick / Space pass on PC still NOT isolated:** in the 2v2 test the E press landed after the Red bot had already stolen the ball (human ran into the Red kickoff cat; 0–1 at 01:55). `InitialStealGrace` is 0.9 s — automation needs tighter timing or a defender-free lane. K-16 stays OPEN.
+- **Device emulation (Studio Play Solo, `iPhone 17 Pro` landscape then `VGA 640×480`; evidence `session6_phone_*.png`, `session6_tablet_lobby.png`):**
+  - **D2 PARTIAL:** phone landscape main menu, lobby, hall, queued state, match HUD and result overlay all fit the phone canvas with no overlap/notch clipping in captures (`session6_phone_menu/lobby/hall/hud/result.png`). Touch joystick drag moved the player (lobby → portal → hall; and in match) (`session6_phone_joystick_move.png`); left-drag on the right half rotated the match camera (`session6_phone_camera_drag.png`); tapping the **KICK** button during the "GO!" flash made the ball leave the carrier (`session6_phone_kick_go.png` → `session6_phone_kick_after.png`; the resulting goal was not captured before the match ended). **PASS button tap not tested.** PC keyboard W did not move the cat while device emulation was active (emulated device input mode).
+  - **D3 NOT RUN:** portrait phone layout not captured (Studio device list only exposed desktop presets in this session; device manager not reopened).
+  - **D4 PARTIAL:** 640×480 (4:3) lobby laid out cleanly, pill/caption/tag readable (`session6_tablet_lobby.png`); hall/match at 4:3 not captured.
+- **NOT run this session:** forced sprite fallback S12 recheck on the new build (code path unchanged since earlier PASS), audio audibility K-09, multi-client Replay click, profiling P1/P4 (numbers not recorded), D5 real phone, U1–U3 live publish.
+- Session processes closed: local-server server/client processes ended; Play Solo Studio process 10732 closed. Untracked `docs/media/pixel_cat_custom_skins.png` and `docs/previews/p4_match.png` left untouched.
+
+### Docs / evidence
+- 29 evidence PNG copied to `docs/media/session6_*.png` (28 main captures + toast crop).
+- Updated `PROJECT_STATUS.md`, `AI_HANDOVER.md`, `KNOWN_ISSUES.md`, `QA_CHECKLIST.md`, `IMPLEMENTATION_PLAN.md`, `MASTER_PLAN.md`, `TECHNICAL_DOCUMENTATION.md`, `DECISIONS.md` (D-20), `README.md`, `docs/previews/README.md`.
+
 ## 2026-12-28 edits / 2027-01-01 Session 5 — §15 preview fidelity pass (cyan shield/dome, reset-shot camera, goal overlay spacing, menu cats, brighter hall), enum check, Studio re-verification + Back to Lobby & Settings toggles verified
 
 ### Starting state (found, not created this session)
